@@ -45,7 +45,8 @@ CREATE TABLE weather (
     weather_date date NOT NULL UNIQUE,
     condition    varchar(20) NOT NULL CHECK (condition IN ('晴', '阴', '雨', '雪', '雾')),
     temperature  numeric(4,1),
-    rainfall     numeric(5,1) NOT NULL DEFAULT 0 CHECK (rainfall >= 0)
+    rainfall     numeric(5,1) NOT NULL DEFAULT 0 CHECK (rainfall >= 0),
+    source       varchar(20) NOT NULL DEFAULT 'seed'   -- seed / open-meteo
 );
 -- 6. time_dim         时间维
 CREATE TABLE time_dim (

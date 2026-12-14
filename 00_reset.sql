@@ -17,6 +17,8 @@ END $$;
 -- DROP VIEW IF EXISTS v_congestion_ranking;
 
 -- 按依赖关系从子表删到父表
+DROP TABLE IF EXISTS segment_status;
+DROP TABLE IF EXISTS segment_geo;
 DROP TABLE IF EXISTS congestion_event;
 DROP TABLE IF EXISTS pass_record;       -- 月分区会随父表一起删除
 DROP TABLE IF EXISTS checkpoint;

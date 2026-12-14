@@ -84,7 +84,7 @@ LIMIT 10;
 -- 接口建议:GET /api/congestion-causes
 -- ------------------------------------------------------------
 SELECT
-    cause,
+    COALESCE(cause, '未填写') AS cause,
     COUNT(*) AS event_count,
     ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1) AS pct
 FROM congestion_event

@@ -24,7 +24,16 @@ backend/
 前置：PostgreSQL 已启动，且已执行
 
 ```
-00_reset → 01_schema → 02_partition → 03_index → 04_seed
+00_reset → 01_schema → 02_partition → 03_index → 04_seed → 06_realtime
+```
+
+（`05_analysis.sql` 是分析查询演示，不参与建库流程。）
+
+导入真实天气（可选，推荐）：
+
+```bat
+go run ./cmd/weather              # 拉取 2026-01-01 至今的真实天气,并按天气重算过车记录
+go run ./cmd/weather -reseed=false  # 只更新天气,不动过车记录
 ```
 
 启动服务：
@@ -74,4 +83,81 @@ web/
 | GET | `/api/vehicle-types` | 车型构成 |
 | GET | `/api/checkpoint-top` | 最繁忙卡口 Top 10 |
 
-所有接口均为只读查询，返回 JSON 数组（错误时返回 `{"error": "..."}` 与 500 状态码）。
+### 车辆查询
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/road-segments` | 路段下拉列表 |
+| GET | `/api/vehicles/:plate/passes` | 过车记录分页，支持 `page` `size` `from` `to` |
+
+### 拥堵事件管理
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/congestion-events` | 列表，支持 `status` `level` `page` `size` |
+| POST | `/api/congestion-events` | 新增，body：`road_segment_id` `level` `cause` `start_time?` |
+| PATCH | `/api/congestion-events/:id/close` | 结束事件（已结束返回 409） |
+| DELETE | `/api/congestion-events/:id` | 删除事件 |
+
+### 导出
+
+| 路径 | 说明 |
+|---|---|
+| `/api/export/monthly-trend.csv` | 月度流量 |
+| `/api/export/congestion-events.csv` | 全部拥堵事件 |
+| `/api/export/pass-records.csv?plate=...` | 某辆车的过车记录（`limit` 默认 10000，上限 50000） |
+
+查询接口返回 JSON（错误时 `{"error": "..."}`）；导出为带 UTF-8 BOM 的 CSV，Excel 打开中文不乱码。
+
+## 数据来源
+
+| 数据 | 来源 | 说明 |
+|---|---|---|
+| `pass_record`、`vehicle`、历史 `congestion_event` | 模拟 | 04_seed 生成，课设演示用 |
+| `weather`（2026-01-01 至今） | **Open-Meteo** | 真实历史天气，`source = open-meteo` |
+| `weather`（未来日期） | 模拟 | `source = seed` |
+| `segment_status` | **高德路径规划** | 真实路况推算，`source = amap_driving` |
+| 自动拥堵事件 | 真实路况 | `cause = 实时路况自动生成` |
+
+注意：重新执行 `04_seed.sql` 会把天气重置为模拟数据，之后需要再跑一次 `go run ./cmd/weather`。
+
+## 实时路况（高德路径规划反推）
+
+`06_realtime.sql` 建两张表：
+
+- `segment_geo`：路段的起终点坐标，首次启动时用地理编码接口填充
+- `segment_status`：每轮采集的状态、推算车速、拥堵比
+
+采集逻辑（`internal/collector`）：
+
+1. 每 `COLLECT_INTERVAL_MINUTES`（默认 10）分钟，对每个路段查询高德驾车路径规划
+2. 拥堵比 = 实际耗时 / (距离 ÷ 限速)
+3. 按比例分级：<1.2 畅通、<1.5 缓行、<2.0 拥堵、≥2.0 严重拥堵
+4. 连续 3 轮拥堵/严重拥堵自动生成 `congestion_event`；连续 3 轮畅通自动结束
+
+环境变量：
+
+| 变量 | 说明 |
+|---|---|
+| `AMAP_KEY` | 高德 Web 服务 Key；不设置则使用模拟 Provider |
+| `COLLECTOR` | `off` 关闭采集；`mock` 强制模拟；默认有 Key 用高德、无 Key 用模拟 |
+| `COLLECT_INTERVAL_MINUTES` | 采集间隔，默认 10 分钟 |
+
+接口：
+
+- `GET /api/realtime-status`：每个路段最新一条路况
+- `GET /api/realtime-hourly?days=7`：近 N 天按小时聚合的平均通行速度（从开始采集时累积）
+
+注意：
+
+- 首次真实采集需要对 20 个路段做 40 次地理编码；个别起点/终点名称可能编码失败，日志会打印路段 ID，可在 `segment_geo` 里手工修正坐标后重启
+- `segment_status` 默认只保留 30 天，采集器每 6 小时清理一次
+- 高德数据仅用于课设展示，页面需标注数据来源
+
+## 页面
+
+| 路径 | 内容 |
+|---|---|
+| `/` | 仪表盘（KPI + 9 张图表） |
+| `/vehicles` | 车辆查询（分页 + 导出） |
+| `/congestion` | 拥堵事件管理（新增 / 结束 / 删除） |

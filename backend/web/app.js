@@ -12,6 +12,8 @@ const API = {
   district: '/api/district-ranking',
   vehicle: '/api/vehicle-types',
   checkpoint: '/api/checkpoint-top',
+  realtime: '/api/realtime-status',
+  realtimeHourly: '/api/realtime-hourly?days=7',
 };
 
 let DATA = null;
@@ -306,6 +308,142 @@ function renderTables() {
     DATA.checkpoint.map((r) => [r.checkpoint_name, r.road_segment_name, fmt(r.pass_count)]));
 }
 
+/* ---------------- 实时路况 ---------------- */
+
+const STATUS_CLASS = {
+  畅通: 'st-ok',
+  缓行: 'st-slow',
+  拥堵: 'st-jam',
+  严重拥堵: 'st-severe',
+};
+
+function formatDateTime(value) {
+  if (!value) return '';
+  return new Date(value).toLocaleString('zh-CN', { hour12: false });
+}
+
+function renderRealtime(items) {
+  const grid = document.getElementById('realtime-grid');
+  if (!grid) return;
+
+  if (!items || items.length === 0) {
+    grid.innerHTML = '<p class="muted">暂无实时数据（未配置 AMAP_KEY 或尚未采集）</p>';
+    return;
+  }
+
+  grid.innerHTML = items.map((item) => {
+    const cls = STATUS_CLASS[item.status] || '';
+    return `
+      <div class="rt-item">
+        <span class="dot ${cls}"></span>
+        <span class="rt-name">${escapeHtml(item.segment_name)}</span>
+        <span class="rt-status">${escapeHtml(item.status)}</span>
+        <span class="rt-speed">${fmt(item.speed)} km/h</span>
+      </div>`;
+  }).join('');
+
+  const latest = items.reduce((max, item) => (item.ts > max ? item.ts : max), items[0].ts);
+  const sub = document.getElementById('realtime-updated');
+  if (sub) sub.textContent = `高德路径规划推算 · 最近更新 ${formatDateTime(latest)}`;
+
+  // 数据来源标签按实际 source 显示,避免没配 Key 时冒充真实数据
+  const src = document.getElementById('realtime-src');
+  if (src) {
+    const isReal = items[0].source === 'amap_driving';
+    src.textContent = isReal ? '真实' : '模拟';
+    src.className = isReal ? 'src src-real' : 'src src-sim';
+  }
+}
+
+function fillRealtimeTable(items) {
+  fillTable('card-realtime', ['路段', '状态', '推算车速 (km/h)', '拥堵比', '更新时间'],
+    items.map((item) => [
+      item.segment_name,
+      item.status,
+      fmt(item.speed),
+      item.ratio ? item.ratio.toFixed(2) : '—',
+      formatDateTime(item.ts),
+    ]));
+}
+
+async function loadRealtime() {
+  const grid = document.getElementById('realtime-grid');
+  try {
+    const items = await getJSON(API.realtime);
+    renderRealtime(items);
+    fillRealtimeTable(items);
+  } catch (err) {
+    if (grid) grid.innerHTML = '<p class="muted">实时路况暂不可用</p>';
+  }
+}
+
+/* ---------------- 近 7 天各小时平均通行速度 ---------------- */
+
+let RT_HOURLY = null;
+let rtHourlyChart = null;
+
+function rtSourceLabel(sources) {
+  if (!sources || sources.length === 0) return { text: '—', cls: 'src src-sim' };
+  if (sources.length === 1) {
+    return sources[0] === 'amap_driving'
+      ? { text: '真实', cls: 'src src-real' }
+      : { text: '模拟', cls: 'src src-sim' };
+  }
+  return { text: '混合', cls: 'src src-mix' };
+}
+
+function drawRtHourly() {
+  const el = document.getElementById('chart-rt-hourly');
+  if (!el || !RT_HOURLY) return;
+
+  if (rtHourlyChart) {
+    rtHourlyChart.dispose();
+    rtHourlyChart = null;
+  }
+
+  const tag = document.getElementById('rt-hourly-src');
+  const label = rtSourceLabel(RT_HOURLY.sources);
+  if (tag) {
+    tag.textContent = label.text;
+    tag.className = label.cls;
+  }
+
+  const hasData = RT_HOURLY.items && RT_HOURLY.items.length > 0;
+  const empty = document.getElementById('rt-hourly-empty');
+  el.hidden = !hasData;
+  if (empty) empty.hidden = hasData;
+  if (!hasData) return;
+
+  const t = tokens();
+  const categories = RT_HOURLY.items.map((item) => `${item.hour}时`);
+  const values = RT_HOURLY.items.map((item) => item.avg_speed);
+  const option = lineOption(t, categories, values, t.orange, { suffix: ' km/h' });
+
+  // 数据点很少时(刚开始采集)显示标记，否则折线看不见
+  if (values.length < 12) {
+    option.series[0].showSymbol = true;
+    option.series[0].symbolSize = 8;
+  }
+
+  rtHourlyChart = echarts.init(el);
+  rtHourlyChart.setOption(option);
+}
+
+async function loadRealtimeHourly() {
+  try {
+    RT_HOURLY = await getJSON(API.realtimeHourly);
+    drawRtHourly();
+    fillTable('card-rt-hourly', ['小时', '平均通行速度 (km/h)', '样本数'],
+      RT_HOURLY.items.map((item) => [`${item.hour} 时`, fmt(item.avg_speed), fmt(item.samples)]));
+  } catch (err) {
+    const empty = document.getElementById('rt-hourly-empty');
+    if (empty) {
+      empty.hidden = false;
+      empty.textContent = '实时小时数据加载失败';
+    }
+  }
+}
+
 /* ---------------- 启动 ---------------- */
 
 function showError(message) {
@@ -341,6 +479,12 @@ async function load() {
     renderDayType();
     renderCharts();
     renderTables();
+
+    await loadRealtime();
+    setInterval(loadRealtime, 60 * 1000);
+
+    await loadRealtimeHourly();
+    setInterval(loadRealtimeHourly, 5 * 60 * 1000);
   } catch (err) {
     showError(`数据加载失败：${err.message}（确认后端已启动、数据库可连接）`);
   }
@@ -349,12 +493,16 @@ async function load() {
 let resizeTimer = null;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => CHARTS.forEach((chart) => chart.resize()), 150);
+  resizeTimer = setTimeout(() => {
+    CHARTS.forEach((chart) => chart.resize());
+    if (rtHourlyChart) rtHourlyChart.resize();
+  }, 150);
 });
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 darkQuery.addEventListener('change', () => {
   if (DATA) renderCharts();
+  if (RT_HOURLY) drawRtHourly();
 });
 
 load();

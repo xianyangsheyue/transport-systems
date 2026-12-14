@@ -217,7 +217,7 @@ type CongestionCause struct {
 
 func (s *Store) CongestionCauses(ctx context.Context) ([]CongestionCause, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT cause,
+		SELECT COALESCE(cause, '未填写') AS cause,
 		       COUNT(*) AS event_count,
 		       ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1)::float8 AS pct
 		FROM congestion_event

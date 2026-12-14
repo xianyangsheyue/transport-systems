@@ -1,0 +1,23 @@
+# Caddy 配置示例
+# 1. 生成密码哈希:
+#      caddy hash-password --plaintext '你的密码'
+#    把输出整串(以 $2a$ 或 $2b$ 开头)替换下面的 REPLACE_WITH_BCRYPT_HASH
+# 2. 复制到 /etc/caddy/Caddyfile,执行 systemctl reload caddy
+
+# --- 情况 A:没有域名,用 IP 访问(HTTP) ---
+:80 {
+	basic_auth {
+		admin $2a$14$REPLACE_WITH_BCRYPT_HASH
+	}
+
+	reverse_proxy 127.0.0.1:8081
+}
+
+# --- 情况 B:有域名(自动申请 HTTPS 证书),删掉上面的 :80 块再启用 ---
+# traffic.example.com {
+# 	basic_auth {
+# 		admin $2a$14$REPLACE_WITH_BCRYPT_HASH
+# 	}
+#
+# 	reverse_proxy 127.0.0.1:8081
+# }

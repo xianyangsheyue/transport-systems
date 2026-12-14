@@ -1,0 +1,22 @@
+[Unit]
+Description=Transport Traffic API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=traffic
+Group=traffic
+WorkingDirectory=/opt/transport-api
+EnvironmentFile=/etc/transport-api.env
+ExecStart=/opt/transport-api/server
+Restart=always
+RestartSec=5
+# 只允许写入必要目录
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/transport-api
+
+[Install]
+WantedBy=multi-user.target

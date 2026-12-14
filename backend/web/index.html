@@ -11,7 +11,12 @@
 <header class="page-head">
   <div>
     <h1>城市交通流量分析</h1>
-    <p class="sub">哈尔滨市 · 2026 年 · 100,000 条过车记录 · 40 个卡口</p>
+    <p class="sub">哈尔滨市 · 2026 年 · 100,000 条过车记录 · 40 个卡口 · 过车记录为模拟数据，路况与历史天气为真实数据</p>
+    <nav class="nav">
+      <a class="active" href="/">仪表盘</a>
+      <a href="/vehicles">车辆查询</a>
+      <a href="/congestion">拥堵管理</a>
+    </nav>
   </div>
   <span class="badge">PostgreSQL · Go · ECharts</span>
 </header>
@@ -46,11 +51,23 @@
 
   <section class="grid">
 
+    <!-- 实时路况 -->
+    <article class="card span-2" id="card-realtime">
+      <div class="card-head">
+        <h2>实时路况</h2>
+        <p id="realtime-sub"><span id="realtime-updated">高德路径规划推算 · 每分钟自动刷新</span> <span class="src src-real" id="realtime-src">真实</span></p>
+      </div>
+      <div class="rt-grid" id="realtime-grid">
+        <p class="muted">加载中…</p>
+      </div>
+      <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
+    </article>
+
     <!-- 工作日 / 周末 -->
     <article class="card" id="card-day-type">
       <div class="card-head">
         <h2>工作日 vs 周末</h2>
-        <p>流量与平均车速对比</p>
+        <p>流量与平均车速对比 <span class="src src-sim">模拟</span></p>
       </div>
       <div class="cmp" id="day-type-compare"></div>
       <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
@@ -60,7 +77,7 @@
     <article class="card span-2" id="card-hourly-flow">
       <div class="card-head">
         <h2>全天各小时过车量</h2>
-        <p>早晚高峰 7–9 点、17–19 点，流量约为平峰的 5 倍</p>
+        <p>早晚高峰 7–9 点、17–19 点，流量约为平峰的 5 倍 <span class="src src-sim">模拟</span></p>
       </div>
       <div class="chart tall" id="chart-hourly-flow" role="img" aria-label="全天各小时过车量折线图"></div>
       <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
@@ -70,17 +87,31 @@
     <article class="card" id="card-hourly-speed">
       <div class="card-head">
         <h2>全天各小时平均车速</h2>
-        <p>高峰时段车速降至平峰的一半左右</p>
+        <p>高峰时段车速降至平峰的一半左右 <span class="src src-sim">模拟</span></p>
       </div>
       <div class="chart tall" id="chart-hourly-speed" role="img" aria-label="全天各小时平均车速折线图"></div>
       <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
     </article>
 
+    <!-- 真实采集:近 7 天各小时平均通行速度 -->
+    <article class="card" id="card-rt-hourly">
+      <div class="card-head">
+        <h2>近 7 天各小时平均通行速度</h2>
+        <p>实时采集聚合 <span class="src src-sim" id="rt-hourly-src">—</span></p>
+      </div>
+      <div class="chart" id="chart-rt-hourly" role="img" aria-label="近7天各小时平均通行速度折线图"></div>
+      <p class="muted" id="rt-hourly-empty" hidden>暂无采集数据，配置 AMAP_KEY 并运行一段时间后出现</p>
+      <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
+    </article>
+
     <!-- 月度趋势 -->
     <article class="card" id="card-monthly">
-      <div class="card-head">
-        <h2>月度流量趋势</h2>
-        <p>2026 年 1–12 月，每月过车量</p>
+      <div class="card-head with-action">
+        <div>
+          <h2>月度流量趋势</h2>
+          <p>2026 年 1–12 月，每月过车量 <span class="src src-sim">模拟</span></p>
+        </div>
+        <a class="btn-link" href="/api/export/monthly-trend.csv">导出 CSV</a>
       </div>
       <div class="chart" id="chart-monthly" role="img" aria-label="月度流量柱状图"></div>
       <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
@@ -90,7 +121,7 @@
     <article class="card" id="card-congestion-top">
       <div class="card-head">
         <h2>拥堵最严重的路段 Top 10</h2>
-        <p>按拥堵事件次数排序</p>
+        <p>按拥堵事件次数排序 <span class="src src-mix">混合</span></p>
       </div>
       <div class="chart tall" id="chart-congestion-top" role="img" aria-label="拥堵最严重路段排行榜"></div>
       <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
@@ -100,7 +131,7 @@
     <article class="card" id="card-congestion-causes">
       <div class="card-head">
         <h2>拥堵原因构成</h2>
-        <p>按事件次数排序，括号内为占比</p>
+        <p>按事件次数排序，括号内为占比 <span class="src src-mix">混合</span></p>
       </div>
       <div class="chart" id="chart-congestion-causes" role="img" aria-label="拥堵原因构成条形图"></div>
       <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
@@ -110,7 +141,7 @@
     <article class="card" id="card-weather">
       <div class="card-head">
         <h2>天气对平均车速的影响</h2>
-        <p>雨、雪、雾天车速明显下降</p>
+        <p>雨、雪、雾天车速明显下降，历史天气来自 Open-Meteo <span class="src src-real">真实</span></p>
       </div>
       <div class="chart" id="chart-weather" role="img" aria-label="不同天气下的平均车速柱状图"></div>
       <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
@@ -120,7 +151,7 @@
     <article class="card" id="card-district">
       <div class="card-head">
         <h2>各行政区过车量</h2>
-        <p>按过车量从高到低排序</p>
+        <p>按过车量从高到低排序 <span class="src src-sim">模拟</span></p>
       </div>
       <div class="chart" id="chart-district" role="img" aria-label="各行政区过车量条形图"></div>
       <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
@@ -130,7 +161,7 @@
     <article class="card" id="card-vehicle">
       <div class="card-head">
         <h2>车型构成</h2>
-        <p>小型车占绝大多数</p>
+        <p>小型车占绝大多数 <span class="src src-sim">模拟</span></p>
       </div>
       <div class="chart" id="chart-vehicle" role="img" aria-label="车型构成条形图"></div>
       <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
@@ -140,7 +171,7 @@
     <article class="card" id="card-checkpoint">
       <div class="card-head">
         <h2>最繁忙的卡口 Top 10</h2>
-        <p>按过车量排序</p>
+        <p>按过车量排序 <span class="src src-sim">模拟</span></p>
       </div>
       <div class="chart tall" id="chart-checkpoint" role="img" aria-label="最繁忙卡口排行榜"></div>
       <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>

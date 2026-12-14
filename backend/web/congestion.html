@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拥堵事件管理 · 城市交通流量分析</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="page-head">
+  <div>
+    <h1>拥堵事件管理</h1>
+    <p class="sub">录入新事件、结束进行中的事件、删除历史记录</p>
+    <nav class="nav">
+      <a href="/">仪表盘</a>
+      <a href="/vehicles">车辆查询</a>
+      <a class="active" href="/congestion">拥堵管理</a>
+    </nav>
+  </div>
+  <span class="badge">PostgreSQL · Go · ECharts</span>
+</header>
+
+<div id="error" class="error" hidden></div>
+
+<main>
+  <section class="card">
+    <h2 class="section-title">新增拥堵事件</h2>
+    <form class="toolbar" id="create-form">
+      <div class="field">
+        <label for="segment">路段</label>
+        <select id="segment" required></select>
+      </div>
+      <div class="field">
+        <label for="level">拥堵等级</label>
+        <select id="level">
+          <option value="1">1 · 轻微</option>
+          <option value="2">2 · 一般</option>
+          <option value="3" selected>3 · 较严重</option>
+          <option value="4">4 · 严重</option>
+          <option value="5">5 · 极严重</option>
+        </select>
+      </div>
+      <div class="field grow">
+        <label for="cause">原因</label>
+        <input id="cause" maxlength="100" placeholder="例如 交通事故">
+      </div>
+      <button class="btn" type="submit">新增事件</button>
+      <button class="btn secondary" type="button" id="export">导出 CSV</button>
+    </form>
+  </section>
+
+  <section class="card" style="margin-top:16px">
+    <div class="meta-row">
+      <div class="toolbar">
+        <div class="field">
+          <label for="status">状态</label>
+          <select id="status">
+            <option value="">全部</option>
+            <option value="open">进行中</option>
+            <option value="closed">已结束</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-level">等级</label>
+          <select id="filter-level">
+            <option value="0">全部</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+          </select>
+        </div>
+        <button class="btn secondary" type="button" id="refresh">刷新</button>
+      </div>
+      <span id="summary" class="muted"></span>
+    </div>
+
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>路段</th>
+            <th>开始时间</th>
+            <th>结束时间</th>
+            <th class="num">等级</th>
+            <th>原因</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="event-rows"></tbody>
+      </table>
+    </div>
+
+    <div class="pager">
+      <button class="btn secondary" type="button" id="prev">上一页</button>
+      <span id="page-info"></span>
+      <button class="btn secondary" type="button" id="next">下一页</button>
+    </div>
+  </section>
+</main>
+
+<footer class="page-foot">数据来源：traffic 库 · congestion_event</footer>
+
+<script src="/static/common.js"></script>
+<script src="/static/congestion.js"></script>
+</body>
+</html>

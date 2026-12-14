@@ -1,0 +1,12 @@
+[Unit]
+Description=Import real weather from Open-Meteo
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=traffic
+Group=traffic
+WorkingDirectory=/opt/transport-api
+EnvironmentFile=/etc/transport-api.env
+ExecStart=/opt/transport-api/weather -reseed=false

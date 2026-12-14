@@ -1,0 +1,8 @@
+[Unit]
+Description=Backup traffic database
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+ExecStart=/usr/local/bin/transport-backup.sh
