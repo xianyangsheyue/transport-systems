@@ -1,0 +1,16 @@
+# Go 构建产物
+backend/server
+backend/server.exe
+backend/*.exe
+
+# 环境与密钥
+.env
+*.env
+
+# 编辑器
+.vscode/
+.idea/
+
+# 系统文件
+Thumbs.db
+.DS_Store
