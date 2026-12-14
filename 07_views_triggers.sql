@@ -151,7 +151,7 @@ JOIN road_segment r ON r.road_segment_id = st.segment_id
 ORDER BY r.road_segment_id, st.ts DESC;
 
 -- 12. 当前路况(每个路段最新一条,带拥堵程度排序权重)
---    查询"现在最拥堵的路段"直接 ORDER BY severity_rank, ratio DESC
+--    查询"现在最拥堵的路段"直接 ORDER BY severity_rank, speed ASC(车速越低越拥堵)
 CREATE OR REPLACE VIEW v_current_congestion AS
 SELECT
     segment_id,

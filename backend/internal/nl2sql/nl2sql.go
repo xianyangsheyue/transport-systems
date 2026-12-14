@@ -91,7 +91,8 @@ v_vehicle_type_share, v_checkpoint_top, v_realtime_latest, v_current_congestion
 - 按自然语言中的时间词换算具体日期,例如"昨天下午5点后" = 昨天 17:00 之后。
 - 查询"现在/实时/当前"路况时必须用 v_realtime_latest 或 v_current_congestion(每个路段最新一条)。
   不要对 segment_status 用全局 MAX(ts),同一轮采集各路段写入时间略有差异。
-  找当前最拥堵路段:v_current_congestion 按 severity_rank 升序、ratio 降序取第一条。
+- 找"现在最拥堵的路段"默认指当前车速最低:从 v_current_congestion 按 severity_rank 升序、speed 升序
+  (车速越低越拥堵)取第一条;只有用户明确说"拥堵比"时才用 ratio 排序。
 `
 
 func BuildMessages(question, today string) []Message {
