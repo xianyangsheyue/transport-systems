@@ -111,7 +111,7 @@ ORDER BY avg_speed DESC;
 
 -- ------------------------------------------------------------
 -- 查询 8:各行政区过车量排名
--- 层次:pass_record → checkpoint → road_segment → 片区 → 区
+-- 层次:pass_record → checkpoint → road_segment → 街道 → 区
 -- 接口建议:GET /api/district-ranking
 -- ------------------------------------------------------------
 SELECT
@@ -121,7 +121,7 @@ SELECT
 FROM pass_record p
 JOIN checkpoint c     ON c.checkpoint_id = p.checkpoint_id
 JOIN road_segment s   ON s.road_segment_id = c.road_segment_id
-JOIN region area      ON area.region_id = s.region_id          -- 片区
+JOIN region area      ON area.region_id = s.region_id          -- 街道
 JOIN region district  ON district.region_id = area.parent_region_id  -- 区
 WHERE p.pass_time >= TIMESTAMPTZ '2026-01-01 00:00:00+08'
   AND p.pass_time <  TIMESTAMPTZ '2027-01-01 00:00:00+08'

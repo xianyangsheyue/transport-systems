@@ -97,7 +97,7 @@ WHERE p.pass_time >= TIMESTAMPTZ '2026-01-01 00:00:00+08'
 GROUP BY w.condition
 ORDER BY avg_speed DESC;
 
--- 8. 各行政区过车量排名(逐级关联:记录→卡口→路段→片区→区)
+-- 8. 各行政区过车量排名(逐级关联:记录→卡口→路段→街道→区)
 CREATE OR REPLACE VIEW v_district_ranking AS
 SELECT
     district.region_name AS district_name,

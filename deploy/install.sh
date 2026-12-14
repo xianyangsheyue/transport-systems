@@ -53,7 +53,7 @@ sudo -u postgres psql -q -c "ALTER ROLE traffic_app PASSWORD '$DB_PASS'"
 sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='traffic'" | grep -q 1 \
   || sudo -u postgres createdb traffic
 
-for f in "$APP_DIR"/sql/01_*.sql "$APP_DIR"/sql/02_*.sql "$APP_DIR"/sql/03_*.sql "$APP_DIR"/sql/04_*.sql "$APP_DIR"/sql/06_*.sql "$APP_DIR"/sql/07_*.sql "$APP_DIR"/sql/08_*.sql; do
+for f in "$APP_DIR"/sql/01_*.sql "$APP_DIR"/sql/02_*.sql "$APP_DIR"/sql/03_*.sql "$APP_DIR"/sql/04_*.sql "$APP_DIR"/sql/06_*.sql "$APP_DIR"/sql/07_*.sql "$APP_DIR"/sql/08_*.sql "$APP_DIR"/sql/09_*.sql; do
   echo "  执行 $(basename "$f")"
   sudo -u postgres psql -d traffic -v ON_ERROR_STOP=1 -q -f "$f"
 done

@@ -54,9 +54,9 @@ const schemaDoc = `你是 PostgreSQL 查询助手。数据库库名 traffic,所�
 
 表结构:
 1. region(region_id, region_name, parent_region_id, region_type)
-   层级: 市 -> 区 -> 片区;片区的 parent_region_id = 所属区的 region_id
+   层级: 市 -> 区 -> 街道/乡镇;街道的 parent_region_id = 所属区的 region_id
 2. road_segment(road_segment_id, region_id -> region, road_segment_name, start_point, end_point, length_m, speed_limit, lane_count)
-   注意: road_segment.region_id 指向的是"片区",不是区
+   注意: road_segment.region_id 指向的是"街道/乡镇",不是区
 3. checkpoint(checkpoint_id, road_segment_id -> road_segment, checkpoint_name, direction, lane_count, install_date)
    direction 取值: 上行 / 下行 / 双向
 4. vehicle(vehicle_id, plate_no, vehicle_type, usage_type)
@@ -86,8 +86,8 @@ v_vehicle_type_share, v_checkpoint_top, v_realtime_latest, v_current_congestion
 - 从 timestamptz 提取日期/小时必须用 (时间列 AT TIME ZONE 'Asia/Shanghai')。
 - 求平均或比例时把 numeric 转成 float8,例如 ROUND(AVG(speed), 1)::float8。
 - 结果最多 100 行,需要时加 LIMIT。
-- 查"某区"需要两级关联:road_segment -> region(片区) -> region(区, parent_region_id)。
-- 查过车经过某区的记录:pass_record -> checkpoint -> road_segment -> region(片区) -> region(区)。
+- 查"某区"需要两级关联:road_segment -> region(街道/乡镇) -> region(区, parent_region_id)。
+- 查过车经过某区的记录:pass_record -> checkpoint -> road_segment -> region(街道/乡镇) -> region(区)。
 - 按自然语言中的时间词换算具体日期,例如"昨天下午5点后" = 昨天 17:00 之后。
 - 查询"现在/实时/当前"路况时必须用 v_realtime_latest 或 v_current_congestion(每个路段最新一条)。
   不要对 segment_status 用全局 MAX(ts),同一轮采集各路段写入时间略有差异。

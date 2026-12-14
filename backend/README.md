@@ -149,6 +149,7 @@ web/
 | `weather`（未来日期） | 模拟 | `source = seed` |
 | `segment_status` | **高德路径规划** | 真实路况推算，`source = amap_driving` |
 | 自动拥堵事件 | 真实路况 | `cause = 实时路况自动生成` |
+| `region`（6 区 + 114 街道/乡镇） | **高德行政区划** | 街道名来自 `/v3/config/district`,路段归属来自逆地理编码 `township` |
 
 注意：重新执行 `04_seed.sql` 会把天气重置为模拟数据，之后需要再跑一次 `go run ./cmd/weather`。
 
