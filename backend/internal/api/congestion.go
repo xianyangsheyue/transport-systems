@@ -82,9 +82,15 @@ func registerCongestionRoutes(r *gin.Engine, s *store.Store) {
 			Cause:         strings.TrimSpace(req.Cause),
 		})
 		if err != nil {
-			if isForeignKeyViolation(err) {
-				c.JSON(http.StatusBadRequest, gin.H{"error": "路段不存在"})
-				return
+			if e := pgError(err); e != nil {
+				switch e.Code {
+				case "23503": // 外键不存在
+					c.JSON(http.StatusBadRequest, gin.H{"error": "路段不存在"})
+					return
+				case "23514": // 触发器/约束校验失败
+					c.JSON(http.StatusBadRequest, gin.H{"error": e.Message})
+					return
+				}
 			}
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -143,7 +149,10 @@ func parseDateTime(value string) (time.Time, error) {
 	return time.ParseInLocation("2006-01-02 15:04:05", value, shanghai)
 }
 
-func isForeignKeyViolation(err error) bool {
+func pgError(err error) *pgconn.PgError {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23503"
+	if errors.As(err, &pgErr) {
+		return pgErr
+	}
+	return nil
 }

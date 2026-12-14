@@ -24,7 +24,7 @@ backend/
 前置：PostgreSQL 已启动，且已执行
 
 ```
-00_reset → 01_schema → 02_partition → 03_index → 04_seed → 06_realtime
+00_reset → 01_schema → 02_partition → 03_index → 04_seed → 06_realtime → 07_views_triggers
 ```
 
 （`05_analysis.sql` 是分析查询演示，不参与建库流程。）
@@ -120,6 +120,27 @@ web/
 | 自动拥堵事件 | 真实路况 | `cause = 实时路况自动生成` |
 
 注意：重新执行 `04_seed.sql` 会把天气重置为模拟数据，之后需要再跑一次 `go run ./cmd/weather`。
+
+## 视图与触发器（07_views_triggers.sql）
+
+**11 个视图**封装复杂聚合与分区表查询，后端 `store` 层直接 `SELECT ... FROM v_xxx`：
+
+| 视图 | 说明 |
+|---|---|
+| v_hourly_flow / v_hourly_speed | 全天各小时流量、均速 |
+| v_day_type_comparison | 工作日 vs 周末 |
+| v_monthly_trend | 月度流量 |
+| v_congestion_ranking / v_congestion_causes | 拥堵排行、原因构成 |
+| v_weather_speed | 天气对车速影响 |
+| v_district_ranking | 各区流量排名 |
+| v_vehicle_type_share | 车型构成 |
+| v_checkpoint_top | 卡口排行 |
+| v_realtime_latest | 每个路段最新路况 |
+
+**2 个触发器**实现 CHECK 做不到的跨表校验：
+
+1. `trg_checkpoint_lane_limit`：卡口车道数不能超过所在路段车道数
+2. `trg_congestion_single_open`：同一路段同时只能有一个未结束的拥堵事件
 
 ## 实时路况（高德路径规划反推）
 

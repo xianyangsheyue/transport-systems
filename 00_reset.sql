@@ -12,9 +12,22 @@ BEGIN
     END IF;
 END $$;
 
--- 如果后续创建了视图/物化视图,先在这里删除(按实际名称取消注释)
--- DROP MATERIALIZED VIEW IF EXISTS mv_hourly_flow;
--- DROP VIEW IF EXISTS v_congestion_ranking;
+-- 先删视图(依赖表,必须先于表删除)
+DROP VIEW IF EXISTS v_hourly_flow;
+DROP VIEW IF EXISTS v_hourly_speed;
+DROP VIEW IF EXISTS v_day_type_comparison;
+DROP VIEW IF EXISTS v_monthly_trend;
+DROP VIEW IF EXISTS v_congestion_ranking;
+DROP VIEW IF EXISTS v_congestion_causes;
+DROP VIEW IF EXISTS v_weather_speed;
+DROP VIEW IF EXISTS v_district_ranking;
+DROP VIEW IF EXISTS v_vehicle_type_share;
+DROP VIEW IF EXISTS v_checkpoint_top;
+DROP VIEW IF EXISTS v_realtime_latest;
+
+-- 触发器函数(触发器本身随表删除)
+DROP FUNCTION IF EXISTS fn_checkpoint_lane_limit();
+DROP FUNCTION IF EXISTS fn_congestion_single_open();
 
 -- 按依赖关系从子表删到父表
 DROP TABLE IF EXISTS segment_status;

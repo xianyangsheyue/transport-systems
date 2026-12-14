@@ -34,12 +34,8 @@ type HourlyFlow struct {
 
 func (s *Store) HourlyFlow(ctx context.Context) ([]HourlyFlow, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT EXTRACT(HOUR FROM pass_time AT TIME ZONE 'Asia/Shanghai')::int AS hour_of_day,
-		       COUNT(*) AS pass_count
-		FROM pass_record
-		WHERE pass_time >= TIMESTAMPTZ '2026-01-01 00:00:00+08'
-		  AND pass_time <  TIMESTAMPTZ '2027-01-01 00:00:00+08'
-		GROUP BY 1
+		SELECT hour_of_day, pass_count
+		FROM v_hourly_flow
 		ORDER BY 1`)
 	if err != nil {
 		return nil, err
@@ -69,13 +65,8 @@ type HourlySpeed struct {
 
 func (s *Store) HourlySpeed(ctx context.Context) ([]HourlySpeed, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT EXTRACT(HOUR FROM pass_time AT TIME ZONE 'Asia/Shanghai')::int AS hour_of_day,
-		       ROUND(AVG(speed), 1)::float8 AS avg_speed,
-		       COUNT(*) AS pass_count
-		FROM pass_record
-		WHERE pass_time >= TIMESTAMPTZ '2026-01-01 00:00:00+08'
-		  AND pass_time <  TIMESTAMPTZ '2027-01-01 00:00:00+08'
-		GROUP BY 1
+		SELECT hour_of_day, avg_speed, pass_count
+		FROM v_hourly_speed
 		ORDER BY 1`)
 	if err != nil {
 		return nil, err
@@ -105,15 +96,8 @@ type DayTypeComparison struct {
 
 func (s *Store) DayTypeComparison(ctx context.Context) ([]DayTypeComparison, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT CASE
-		           WHEN EXTRACT(ISODOW FROM pass_time AT TIME ZONE 'Asia/Shanghai') IN (6, 7)
-		           THEN '周末' ELSE '工作日' END AS day_type,
-		       COUNT(*) AS pass_count,
-		       ROUND(AVG(speed), 1)::float8 AS avg_speed
-		FROM pass_record
-		WHERE pass_time >= TIMESTAMPTZ '2026-01-01 00:00:00+08'
-		  AND pass_time <  TIMESTAMPTZ '2027-01-01 00:00:00+08'
-		GROUP BY 1
+		SELECT day_type, pass_count, avg_speed
+		FROM v_day_type_comparison
 		ORDER BY 1 DESC`)
 	if err != nil {
 		return nil, err
@@ -142,12 +126,8 @@ type MonthlyTrend struct {
 
 func (s *Store) MonthlyTrend(ctx context.Context) ([]MonthlyTrend, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT TO_CHAR(pass_time AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM') AS month,
-		       COUNT(*) AS pass_count
-		FROM pass_record
-		WHERE pass_time >= TIMESTAMPTZ '2026-01-01 00:00:00+08'
-		  AND pass_time <  TIMESTAMPTZ '2027-01-01 00:00:00+08'
-		GROUP BY 1
+		SELECT month, pass_count
+		FROM v_monthly_trend
 		ORDER BY 1`)
 	if err != nil {
 		return nil, err
@@ -178,16 +158,8 @@ type CongestionTop struct {
 
 func (s *Store) CongestionTop(ctx context.Context) ([]CongestionTop, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT s.road_segment_name,
-		       COUNT(*) AS event_count,
-		       ROUND(AVG(c.level), 1)::float8 AS avg_level,
-		       ROUND(AVG(EXTRACT(EPOCH FROM (c.end_time - c.start_time)) / 60), 1)::float8 AS avg_duration_min
-		FROM congestion_event c
-		JOIN road_segment s ON s.road_segment_id = c.road_segment_id
-		WHERE c.start_time >= TIMESTAMPTZ '2026-01-01 00:00:00+08'
-		  AND c.start_time <  TIMESTAMPTZ '2027-01-01 00:00:00+08'
-		GROUP BY s.road_segment_id, s.road_segment_name
-		ORDER BY event_count DESC, avg_level DESC
+		SELECT road_segment_name, event_count, avg_level, avg_duration_min
+		FROM v_congestion_ranking
 		LIMIT 10`)
 	if err != nil {
 		return nil, err
@@ -217,13 +189,8 @@ type CongestionCause struct {
 
 func (s *Store) CongestionCauses(ctx context.Context) ([]CongestionCause, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT COALESCE(cause, '未填写') AS cause,
-		       COUNT(*) AS event_count,
-		       ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1)::float8 AS pct
-		FROM congestion_event
-		WHERE start_time >= TIMESTAMPTZ '2026-01-01 00:00:00+08'
-		  AND start_time <  TIMESTAMPTZ '2027-01-01 00:00:00+08'
-		GROUP BY cause
+		SELECT cause, event_count, pct
+		FROM v_congestion_causes
 		ORDER BY event_count DESC`)
 	if err != nil {
 		return nil, err
@@ -253,15 +220,8 @@ type WeatherSpeed struct {
 
 func (s *Store) WeatherSpeed(ctx context.Context) ([]WeatherSpeed, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT w.condition,
-		       COUNT(*) AS pass_count,
-		       ROUND(AVG(p.speed), 1)::float8 AS avg_speed
-		FROM pass_record p
-		JOIN weather w
-		  ON w.weather_date = (p.pass_time AT TIME ZONE 'Asia/Shanghai')::date
-		WHERE p.pass_time >= TIMESTAMPTZ '2026-01-01 00:00:00+08'
-		  AND p.pass_time <  TIMESTAMPTZ '2027-01-01 00:00:00+08'
-		GROUP BY w.condition
+		SELECT condition, pass_count, avg_speed
+		FROM v_weather_speed
 		ORDER BY avg_speed DESC`)
 	if err != nil {
 		return nil, err
@@ -291,17 +251,8 @@ type DistrictRanking struct {
 
 func (s *Store) DistrictRanking(ctx context.Context) ([]DistrictRanking, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT district.region_name AS district_name,
-		       COUNT(*) AS pass_count,
-		       ROUND(AVG(p.speed), 1)::float8 AS avg_speed
-		FROM pass_record p
-		JOIN checkpoint c    ON c.checkpoint_id = p.checkpoint_id
-		JOIN road_segment s  ON s.road_segment_id = c.road_segment_id
-		JOIN region area     ON area.region_id = s.region_id
-		JOIN region district ON district.region_id = area.parent_region_id
-		WHERE p.pass_time >= TIMESTAMPTZ '2026-01-01 00:00:00+08'
-		  AND p.pass_time <  TIMESTAMPTZ '2027-01-01 00:00:00+08'
-		GROUP BY district.region_id, district.region_name
+		SELECT district_name, pass_count, avg_speed
+		FROM v_district_ranking
 		ORDER BY pass_count DESC`)
 	if err != nil {
 		return nil, err
@@ -331,12 +282,8 @@ type VehicleTypeShare struct {
 
 func (s *Store) VehicleTypes(ctx context.Context) ([]VehicleTypeShare, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT v.vehicle_type,
-		       COUNT(*) AS pass_count,
-		       ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1)::float8 AS pct
-		FROM pass_record p
-		JOIN vehicle v ON v.vehicle_id = p.vehicle_id
-		GROUP BY v.vehicle_type
+		SELECT vehicle_type, pass_count, pct
+		FROM v_vehicle_type_share
 		ORDER BY pass_count DESC`)
 	if err != nil {
 		return nil, err
@@ -366,14 +313,8 @@ type CheckpointTop struct {
 
 func (s *Store) CheckpointTop(ctx context.Context) ([]CheckpointTop, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT c.checkpoint_name,
-		       s.road_segment_name,
-		       COUNT(*) AS pass_count
-		FROM pass_record p
-		JOIN checkpoint c   ON c.checkpoint_id = p.checkpoint_id
-		JOIN road_segment s ON s.road_segment_id = c.road_segment_id
-		GROUP BY c.checkpoint_id, c.checkpoint_name, s.road_segment_name
-		ORDER BY pass_count DESC
+		SELECT checkpoint_name, road_segment_name, pass_count
+		FROM v_checkpoint_top
 		LIMIT 10`)
 	if err != nil {
 		return nil, err

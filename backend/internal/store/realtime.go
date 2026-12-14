@@ -147,17 +147,9 @@ type RealtimeStatus struct {
 // LatestSegmentStatus 返回每个路段最新一条路况。
 func (s *Store) LatestSegmentStatus(ctx context.Context) ([]RealtimeStatus, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT DISTINCT ON (r.road_segment_id)
-		       r.road_segment_id,
-		       r.road_segment_name,
-		       st.ts,
-		       st.status,
-		       COALESCE(st.speed, 0)::float8,
-		       COALESCE(st.ratio, 0)::float8,
-		       st.source
-		FROM segment_status st
-		JOIN road_segment r ON r.road_segment_id = st.segment_id
-		ORDER BY r.road_segment_id, st.ts DESC`)
+		SELECT segment_id, segment_name, ts, status, speed, ratio, source
+		FROM v_realtime_latest
+		ORDER BY segment_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -247,14 +239,14 @@ func (s *Store) LastStatuses(ctx context.Context, segmentID, n int) ([]string, e
 	return out, rows.Err()
 }
 
-func (s *Store) OpenAutoEventExists(ctx context.Context, segmentID int) (bool, error) {
+// OpenEventExists 判断路段是否存在任何未结束的拥堵事件(人工录入或自动生成)。
+func (s *Store) OpenEventExists(ctx context.Context, segmentID int) (bool, error) {
 	var exists bool
 	err := s.pool.QueryRow(ctx, `
 		SELECT EXISTS(
 			SELECT 1 FROM congestion_event
 			WHERE road_segment_id = $1
-			  AND end_time IS NULL
-			  AND cause = $2)`, segmentID, AutoCongestionCause).Scan(&exists)
+			  AND end_time IS NULL)`, segmentID).Scan(&exists)
 	return exists, err
 }
 
@@ -281,7 +273,7 @@ func (s *Store) EvaluateAutoEvent(ctx context.Context, segmentID int, latestStat
 		return true
 	}
 
-	open, err := s.OpenAutoEventExists(ctx, segmentID)
+	open, err := s.OpenEventExists(ctx, segmentID)
 	if err != nil {
 		return err
 	}
