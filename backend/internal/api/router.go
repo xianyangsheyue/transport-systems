@@ -15,6 +15,7 @@ func NewRouter(s *store.Store) *gin.Engine {
 	registerVehicleRoutes(r, s)
 	registerCongestionRoutes(r, s)
 	registerManageRoutes(r, s)
+	registerNl2SQLRoutes(r, s)
 	registerExportRoutes(r, s)
 
 	// 前端静态资源:web/ 目录

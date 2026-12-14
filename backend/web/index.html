@@ -19,7 +19,10 @@
       <a href="/manage">基础数据</a>
     </nav>
   </div>
-  <span class="badge">PostgreSQL · Go · ECharts</span>
+  <div class="head-actions">
+    <button class="btn secondary" type="button" id="nl2sql-open">智能查询</button>
+    <span class="badge">PostgreSQL · Go · ECharts</span>
+  </div>
 </header>
 
 <div id="error" class="error" hidden></div>
@@ -185,7 +188,41 @@
   数据来源：traffic 库 · pass_record（12 个月分区）· 查询由 Go API 提供
 </footer>
 
+<div class="modal-backdrop" id="nl2sql-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="nl2sql-title">
+    <div class="modal-head">
+      <h2 id="nl2sql-title">智能查询</h2>
+      <button class="modal-close" type="button" id="nl2sql-close" aria-label="关闭">×</button>
+    </div>
+    <p class="muted" style="margin:0 0 10px">用中文描述想查的数据，系统会生成 SQL、执行并返回结果。</p>
+    <form id="nl2sql-form">
+      <textarea id="nl2sql-question" rows="3" maxlength="300"
+        placeholder="例如：2026年南岗区发生交通事故的车牌号有哪些？"></textarea>
+      <div class="toolbar" style="margin-top:10px">
+        <button class="btn" type="submit" id="nl2sql-submit">查询</button>
+        <button class="btn secondary" type="button"
+          data-example="2026年南岗区发生交通事故的车牌号有哪些？">示例1</button>
+        <button class="btn secondary" type="button"
+          data-example="2026年哪个月过车量最多？">示例2</button>
+        <button class="btn secondary" type="button"
+          data-example="现在哪些路段是拥堵状态？">示例3</button>
+      </div>
+    </form>
+    <div id="nl2sql-error" class="error" hidden style="margin:12px 0 0"></div>
+    <div id="nl2sql-loading" class="muted" hidden style="margin-top:12px">正在生成 SQL …</div>
+    <div id="nl2sql-result" hidden style="margin-top:12px">
+      <div class="muted" style="margin-bottom:4px">生成的 SQL：</div>
+      <pre class="sql-box" id="nl2sql-sql"></pre>
+      <div class="muted" id="nl2sql-count" style="margin:10px 0 6px"></div>
+      <div class="table-scroll" style="max-height:280px">
+        <table class="table" id="nl2sql-table"></table>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="/static/echarts.min.js"></script>
 <script src="/static/app.js"></script>
+<script src="/static/nl2sql.js"></script>
 </body>
 </html>

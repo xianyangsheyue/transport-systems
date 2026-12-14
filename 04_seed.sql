@@ -152,19 +152,25 @@ INSERT INTO sys_user (username, password_hash, role) VALUES
 
 -- ------------------------------------------------------------
 -- 8. 拥堵事件:200 条
+--    cause='交通事故' 的事件随机关联一辆涉事车辆(vehicle_id),其余为空
 -- ------------------------------------------------------------
-INSERT INTO congestion_event (road_segment_id, start_time, end_time, level, cause)
+INSERT INTO congestion_event (road_segment_id, vehicle_id, start_time, end_time, level, cause)
 SELECT
-    1 + floor(random() * 20)::int,
-    ts,
-    ts + make_interval(mins => 10 + floor(random() * 110)::int),
-    1 + floor(random() * 5)::int,
-    (ARRAY['交通事故', '车流过大', '道路施工', '恶劣天气', '交通管制'])[1 + floor(random() * 5)::int]
+    t.road_segment_id,
+    CASE WHEN t.cause = '交通事故' THEN 1 + floor(random() * 100)::int ELSE NULL END,
+    t.ts,
+    t.ts + make_interval(mins => 10 + floor(random() * 110)::int),
+    t.level,
+    t.cause
 FROM (
-    SELECT ((DATE '2026-01-01' + floor(random() * 365)::int)::timestamp
-            + make_interval(hours => floor(random() * 24)::int,
-                            mins  => floor(random() * 60)::int))
-           AT TIME ZONE 'Asia/Shanghai' AS ts
+    SELECT
+        1 + floor(random() * 20)::int AS road_segment_id,
+        1 + floor(random() * 5)::int  AS level,
+        (ARRAY['交通事故', '车流过大', '道路施工', '恶劣天气', '交通管制'])[1 + floor(random() * 5)::int] AS cause,
+        ((DATE '2026-01-01' + floor(random() * 365)::int)::timestamp
+         + make_interval(hours => floor(random() * 24)::int,
+                         mins  => floor(random() * 60)::int))
+            AT TIME ZONE 'Asia/Shanghai' AS ts
     FROM generate_series(1, 200)
 ) t;
 

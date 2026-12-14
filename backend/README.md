@@ -24,7 +24,7 @@ backend/
 前置：PostgreSQL 已启动，且已执行
 
 ```
-00_reset → 01_schema → 02_partition → 03_index → 04_seed → 06_realtime → 07_views_triggers
+00_reset → 01_schema → 02_partition → 03_index → 04_seed → 06_realtime → 07_views_triggers → 08_add_event_vehicle
 ```
 
 （`05_analysis.sql` 是分析查询演示，不参与建库流程。）
@@ -112,6 +112,23 @@ web/
 | POST | `/api/checkpoints` | 新增卡口（车道数受触发器校验） |
 | PUT | `/api/checkpoints/:id` | 修改卡口 |
 | DELETE | `/api/checkpoints/:id` | 删除卡口（被过车记录引用时返回 409） |
+
+### 智能查询(NL2SQL)
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/nl2sql` | body `{"question":"..."}`,返回 `sql` / `columns` / `rows` |
+
+流程:问题 + 表结构提示词发给大模型(OpenAI 兼容接口)→ 提取 SQL → 校验只允许单条 SELECT →
+在只读事务中执行(3 秒超时、最多 100 行,失败时把报错回传模型修正一次)。
+
+环境变量:
+
+| 变量 | 说明 |
+|---|---|
+| `LLM_API_KEY` | 大模型 Key(也兼容 `DEEPSEEK_API_KEY`) |
+| `LLM_BASE_URL` | 默认 `https://api.deepseek.com` |
+| `LLM_MODEL` | 默认 `deepseek-chat` |
 
 ### 导出
 
