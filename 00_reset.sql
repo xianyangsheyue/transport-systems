@@ -28,6 +28,7 @@ DROP VIEW IF EXISTS v_realtime_latest;
 -- 触发器函数(触发器本身随表删除)
 DROP FUNCTION IF EXISTS fn_checkpoint_lane_limit();
 DROP FUNCTION IF EXISTS fn_congestion_single_open();
+DROP FUNCTION IF EXISTS fn_segment_lane_floor();
 
 -- 按依赖关系从子表删到父表
 DROP TABLE IF EXISTS segment_status;

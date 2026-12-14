@@ -99,6 +99,20 @@ web/
 | PATCH | `/api/congestion-events/:id/close` | 结束事件（已结束返回 409） |
 | DELETE | `/api/congestion-events/:id` | 删除事件 |
 
+### 基础数据管理
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/regions` | 区域下拉列表 |
+| GET | `/api/segments` | 路段列表 |
+| POST | `/api/segments` | 新增路段 |
+| PUT | `/api/segments/:id` | 修改路段 |
+| DELETE | `/api/segments/:id` | 删除路段（被卡口/事件引用时返回 409） |
+| GET | `/api/checkpoints` | 卡口列表 |
+| POST | `/api/checkpoints` | 新增卡口（车道数受触发器校验） |
+| PUT | `/api/checkpoints/:id` | 修改卡口 |
+| DELETE | `/api/checkpoints/:id` | 删除卡口（被过车记录引用时返回 409） |
+
 ### 导出
 
 | 路径 | 说明 |
@@ -137,10 +151,11 @@ web/
 | v_checkpoint_top | 卡口排行 |
 | v_realtime_latest | 每个路段最新路况 |
 
-**2 个触发器**实现 CHECK 做不到的跨表校验：
+**3 个触发器**实现 CHECK 做不到的跨表校验与业务规则：
 
 1. `trg_checkpoint_lane_limit`：卡口车道数不能超过所在路段车道数
 2. `trg_congestion_single_open`：同一路段同时只能有一个未结束的拥堵事件
+3. `trg_segment_lane_floor`：路段车道数不能改得比其卡口的最大车道数还小（与 1 互为正反）
 
 ## 实时路况（高德路径规划反推）
 
@@ -182,3 +197,4 @@ web/
 | `/` | 仪表盘（KPI + 9 张图表） |
 | `/vehicles` | 车辆查询（分页 + 导出） |
 | `/congestion` | 拥堵事件管理（新增 / 结束 / 删除） |
+| `/manage` | 基础数据管理（路段、卡口的新增 / 修改 / 删除） |

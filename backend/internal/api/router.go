@@ -14,6 +14,7 @@ func NewRouter(s *store.Store) *gin.Engine {
 	registerRealtimeRoutes(r, s)
 	registerVehicleRoutes(r, s)
 	registerCongestionRoutes(r, s)
+	registerManageRoutes(r, s)
 	registerExportRoutes(r, s)
 
 	// 前端静态资源:web/ 目录
@@ -26,6 +27,9 @@ func NewRouter(s *store.Store) *gin.Engine {
 	})
 	r.GET("/congestion", func(c *gin.Context) {
 		c.File("./web/congestion.html")
+	})
+	r.GET("/manage", func(c *gin.Context) {
+		c.File("./web/manage.html")
 	})
 
 	return r

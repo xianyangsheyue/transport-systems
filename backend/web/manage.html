@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>基础数据管理 · 城市交通流量分析</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="page-head">
+  <div>
+    <h1>基础数据管理</h1>
+    <p class="sub">路段与卡口的新增、修改、删除（受外键与触发器约束保护）</p>
+    <nav class="nav">
+      <a href="/">仪表盘</a>
+      <a href="/vehicles">车辆查询</a>
+      <a href="/congestion">拥堵管理</a>
+      <a class="active" href="/manage">基础数据</a>
+    </nav>
+  </div>
+  <span class="badge">PostgreSQL · Go · ECharts</span>
+</header>
+
+<div id="error" class="error" hidden></div>
+
+<main>
+  <!-- 路段 -->
+  <section class="card">
+    <h2 class="section-title">路段管理</h2>
+    <form class="toolbar" id="segment-form">
+      <input type="hidden" id="seg-id">
+      <div class="field">
+        <label for="seg-region">所属区域</label>
+        <select id="seg-region" required></select>
+      </div>
+      <div class="field grow">
+        <label for="seg-name">路段名称</label>
+        <input id="seg-name" maxlength="80" placeholder="例如 中山路" required>
+      </div>
+      <div class="field">
+        <label for="seg-start">起点</label>
+        <input id="seg-start" maxlength="100" placeholder="可选">
+      </div>
+      <div class="field">
+        <label for="seg-end">终点</label>
+        <input id="seg-end" maxlength="100" placeholder="可选">
+      </div>
+      <div class="field">
+        <label for="seg-length">长度 (m)</label>
+        <input id="seg-length" type="number" min="1" step="0.1" value="1000" required>
+      </div>
+      <div class="field">
+        <label for="seg-speed">限速 (km/h)</label>
+        <input id="seg-speed" type="number" min="20" max="120" value="60" required>
+      </div>
+      <div class="field">
+        <label for="seg-lanes">车道数</label>
+        <input id="seg-lanes" type="number" min="1" max="8" value="4" required>
+      </div>
+      <button class="btn" type="submit" id="seg-submit">新增路段</button>
+      <button class="btn secondary" type="button" id="seg-cancel" hidden>取消编辑</button>
+    </form>
+  </section>
+
+  <section class="card" style="margin-top:16px">
+    <div class="meta-row">
+      <span class="muted" id="seg-summary">加载中…</span>
+    </div>
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th class="num">ID</th>
+            <th>路段名称</th>
+            <th>所属区域</th>
+            <th>起点</th>
+            <th>终点</th>
+            <th class="num">长度 (m)</th>
+            <th class="num">限速</th>
+            <th class="num">车道数</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="segment-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 卡口 -->
+  <section class="card" style="margin-top:24px">
+    <h2 class="section-title">卡口管理</h2>
+    <form class="toolbar" id="checkpoint-form">
+      <input type="hidden" id="cp-id">
+      <div class="field">
+        <label for="cp-segment">所属路段</label>
+        <select id="cp-segment" required></select>
+      </div>
+      <div class="field grow">
+        <label for="cp-name">卡口名称</label>
+        <input id="cp-name" maxlength="80" placeholder="例如 中山路-K3" required>
+      </div>
+      <div class="field">
+        <label for="cp-direction">方向</label>
+        <select id="cp-direction">
+          <option value="双向">双向</option>
+          <option value="上行">上行</option>
+          <option value="下行">下行</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cp-lanes">车道数</label>
+        <input id="cp-lanes" type="number" min="1" value="2" required>
+      </div>
+      <div class="field">
+        <label for="cp-date">安装日期</label>
+        <input id="cp-date" type="date">
+      </div>
+      <button class="btn" type="submit" id="cp-submit">新增卡口</button>
+      <button class="btn secondary" type="button" id="cp-cancel" hidden>取消编辑</button>
+    </form>
+
+    <div class="meta-row" style="margin-top:12px">
+      <span class="muted" id="cp-summary">加载中…</span>
+    </div>
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th class="num">ID</th>
+            <th>卡口名称</th>
+            <th>所属路段</th>
+            <th>方向</th>
+            <th class="num">车道数</th>
+            <th>安装日期</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="checkpoint-rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="page-foot">卡口车道数不能超过路段车道数 · 路段车道数不能小于其卡口的最大车道数（触发器保证）</footer>
+
+<script src="/static/common.js"></script>
+<script src="/static/manage.js"></script>
+</body>
+</html>

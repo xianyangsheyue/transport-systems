@@ -202,3 +202,27 @@ DROP TRIGGER IF EXISTS trg_congestion_single_open ON congestion_event;
 CREATE TRIGGER trg_congestion_single_open
     BEFORE INSERT OR UPDATE ON congestion_event
     FOR EACH ROW EXECUTE FUNCTION fn_congestion_single_open();
+
+-- 3. 路段车道数不能改得比其卡口的最大车道数还小
+--    与触发器 1 互为正反方向,保证 路段车道数 >= 卡口车道数 始终成立。
+CREATE OR REPLACE FUNCTION fn_segment_lane_floor() RETURNS trigger AS $$
+DECLARE
+    max_cp smallint;
+BEGIN
+    SELECT MAX(lane_count) INTO max_cp
+    FROM checkpoint
+    WHERE road_segment_id = NEW.road_segment_id;
+
+    IF max_cp IS NOT NULL AND NEW.lane_count < max_cp THEN
+        RAISE EXCEPTION '路段车道数(%)不能小于其卡口的最大车道数(%)', NEW.lane_count, max_cp
+            USING ERRCODE = '23514';
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_segment_lane_floor ON road_segment;
+CREATE TRIGGER trg_segment_lane_floor
+    BEFORE UPDATE ON road_segment
+    FOR EACH ROW EXECUTE FUNCTION fn_segment_lane_floor();
