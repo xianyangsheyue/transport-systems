@@ -78,7 +78,7 @@ const schemaDoc = `你是 PostgreSQL 查询助手。数据库库名 traffic,所�
 可直接查询的视图:
 v_hourly_flow, v_hourly_speed, v_day_type_comparison, v_monthly_trend,
 v_congestion_ranking, v_congestion_causes, v_weather_speed, v_district_ranking,
-v_vehicle_type_share, v_checkpoint_top, v_realtime_latest
+v_vehicle_type_share, v_checkpoint_top, v_realtime_latest, v_current_congestion
 
 生成规则:
 - 只输出一条 PostgreSQL SELECT 语句,不要任何解释、不要 markdown 代码块、不要分号结尾。
@@ -89,6 +89,9 @@ v_vehicle_type_share, v_checkpoint_top, v_realtime_latest
 - 查"某区"需要两级关联:road_segment -> region(片区) -> region(区, parent_region_id)。
 - 查过车经过某区的记录:pass_record -> checkpoint -> road_segment -> region(片区) -> region(区)。
 - 按自然语言中的时间词换算具体日期,例如"昨天下午5点后" = 昨天 17:00 之后。
+- 查询"现在/实时/当前"路况时必须用 v_realtime_latest 或 v_current_congestion(每个路段最新一条)。
+  不要对 segment_status 用全局 MAX(ts),同一轮采集各路段写入时间略有差异。
+  找当前最拥堵路段:v_current_congestion 按 severity_rank 升序、ratio 降序取第一条。
 `
 
 func BuildMessages(question, today string) []Message {

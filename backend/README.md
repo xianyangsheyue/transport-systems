@@ -166,7 +166,7 @@ web/
 | v_district_ranking | 各区流量排名 |
 | v_vehicle_type_share | 车型构成 |
 | v_checkpoint_top | 卡口排行 |
-| v_realtime_latest | 每个路段最新路况 |
+| v_realtime_latest / v_current_congestion | 每个路段最新路况 / 带拥堵程度排序权重 |
 
 **3 个触发器**实现 CHECK 做不到的跨表校验与业务规则：
 

@@ -23,6 +23,7 @@ DROP VIEW IF EXISTS v_weather_speed;
 DROP VIEW IF EXISTS v_district_ranking;
 DROP VIEW IF EXISTS v_vehicle_type_share;
 DROP VIEW IF EXISTS v_checkpoint_top;
+DROP VIEW IF EXISTS v_current_congestion;
 DROP VIEW IF EXISTS v_realtime_latest;
 
 -- 触发器函数(触发器本身随表删除)

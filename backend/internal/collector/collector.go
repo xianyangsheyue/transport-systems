@@ -146,6 +146,8 @@ func (c *Collector) collectOnce(ctx context.Context) {
 	}
 
 	ok := 0
+	// 同一轮采集共用同一个时间戳,便于按轮次筛选
+	roundTS := time.Now()
 	for _, t := range targets {
 		if ctx.Err() != nil {
 			return
@@ -166,7 +168,7 @@ func (c *Collector) collectOnce(ctx context.Context) {
 		speed := float64(distance) / float64(duration) * 3.6
 		status := classify(ratio)
 
-		if err := c.store.InsertSegmentStatus(ctx, t.segmentID, time.Now(),
+		if err := c.store.InsertSegmentStatus(ctx, t.segmentID, roundTS,
 			status, round1(speed), round2(ratio), duration, distance, c.provider.Name()); err != nil {
 			log.Printf("[collector] 路段 %d 写入失败: %v", t.segmentID, err)
 			continue
