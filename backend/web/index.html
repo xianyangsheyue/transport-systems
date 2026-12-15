@@ -6,7 +6,7 @@
 <title>城市交通流量分析 · 2026</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body data-page="dashboard">
 
 <header class="page-head">
   <div>
@@ -14,12 +14,14 @@
     <p class="sub">哈尔滨市 · 2026 年 · 100,000 条过车记录 · 40 个卡口 · 过车记录为模拟数据，路况与历史天气为真实数据</p>
     <nav class="nav">
       <a class="active" href="/">仪表盘</a>
-      <a href="/vehicles">车辆查询</a>
-      <a href="/congestion">拥堵管理</a>
-      <a href="/manage">基础数据</a>
+      <a class="admin-nav" href="/vehicles">车辆查询</a>
+      <a class="admin-nav" href="/congestion">拥堵管理</a>
+      <a class="admin-nav" href="/manage">基础数据</a>
     </nav>
   </div>
   <div class="head-actions">
+    <span class="user-chip" id="user-chip"></span>
+    <button class="btn secondary btn-sm" type="button" id="logout-btn">退出</button>
     <button class="btn secondary" type="button" id="nl2sql-open">智能查询</button>
     <span class="badge">PostgreSQL · Go · ECharts</span>
   </div>
@@ -221,6 +223,7 @@
   </div>
 </div>
 
+<script src="/static/auth.js"></script>
 <script src="/static/echarts.min.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/nl2sql.js"></script>

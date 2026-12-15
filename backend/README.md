@@ -113,6 +113,27 @@ web/
 | PUT | `/api/checkpoints/:id` | 修改卡口 |
 | DELETE | `/api/checkpoints/:id` | 删除卡口（被过车记录引用时返回 409） |
 
+### 登录与权限
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/auth/login` | body `{"username","password"}`，成功后下发 HttpOnly Cookie（12 小时） |
+| POST | `/api/auth/logout` | 退出登录 |
+| GET | `/api/auth/me` | 当前登录用户 |
+
+演示账号（`04_seed.sql` 中 md5 存储，仅课设演示；生产应用 bcrypt）：
+
+| 账号 | 密码 | 角色 | 权限 |
+|---|---|---|---|
+| admin | admin123 | admin | 全部功能（含写操作） |
+| analyst | analyst123 | analyst | 只读；仅可查看仪表盘，其他页面自动跳回首页 |
+| operator | operator123 | operator | 未分配特殊权限（同只读） |
+
+- 除 `/api/auth/login`、`/api/ping` 外所有 `/api/*` 需要登录，未登录返回 401
+- 写接口（拥堵事件、路段、卡口的 POST/PUT/PATCH/DELETE）需要 admin 角色，否则 403
+- 页面由前端 `auth.js` 调 `/api/auth/me` 决定跳转与导航显示
+- 启用应用登录后，Caddy 的 Basic Auth 可以去掉（避免双重登录）
+
 ### 智能查询(NL2SQL)
 
 | 方法 | 路径 | 说明 |

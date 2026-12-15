@@ -6,7 +6,7 @@
 <title>车辆查询 · 城市交通流量分析</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body data-page="vehicles">
 
 <header class="page-head">
   <div>
@@ -14,12 +14,16 @@
     <p class="sub">按车牌查询过车记录，时间倒序，分页显示</p>
     <nav class="nav">
       <a href="/">仪表盘</a>
-      <a class="active" href="/vehicles">车辆查询</a>
-      <a href="/congestion">拥堵管理</a>
-      <a href="/manage">基础数据</a>
+      <a class="active admin-nav" href="/vehicles">车辆查询</a>
+      <a class="admin-nav" href="/congestion">拥堵管理</a>
+      <a class="admin-nav" href="/manage">基础数据</a>
     </nav>
   </div>
-  <span class="badge">PostgreSQL · Go · ECharts</span>
+  <div class="head-actions">
+    <span class="user-chip" id="user-chip"></span>
+    <button class="btn secondary btn-sm" type="button" id="logout-btn">退出</button>
+    <span class="badge">PostgreSQL · Go · ECharts</span>
+  </div>
 </header>
 
 <div id="error" class="error" hidden></div>
@@ -75,6 +79,7 @@
 
 <footer class="page-foot">数据来源：traffic 库 · pass_record（按 pass_time 分区）</footer>
 
+<script src="/static/auth.js"></script>
 <script src="/static/common.js"></script>
 <script src="/static/vehicles.js"></script>
 </body>

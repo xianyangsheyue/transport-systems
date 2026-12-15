@@ -1,8 +1,11 @@
 package api
 
 import (
+	"time"
+
 	"github.com/gin-gonic/gin"
 
+	"transport-api/internal/auth"
 	"transport-api/internal/store"
 )
 
@@ -10,6 +13,11 @@ import (
 func NewRouter(s *store.Store) *gin.Engine {
 	r := gin.Default()
 
+	// 会话管理:登录后 12 小时有效,保存在内存中(重启后需重新登录)
+	mgr := auth.NewManager(12 * time.Hour)
+	r.Use(authMiddleware(mgr))
+
+	registerAuthRoutes(r, s, mgr)
 	registerAnalysisRoutes(r, s)
 	registerRealtimeRoutes(r, s)
 	registerVehicleRoutes(r, s)
@@ -31,6 +39,9 @@ func NewRouter(s *store.Store) *gin.Engine {
 	})
 	r.GET("/manage", func(c *gin.Context) {
 		c.File("./web/manage.html")
+	})
+	r.GET("/login", func(c *gin.Context) {
+		c.File("./web/login.html")
 	})
 
 	return r

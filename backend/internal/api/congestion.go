@@ -46,7 +46,7 @@ func registerCongestionRoutes(r *gin.Engine, s *store.Store) {
 		})
 	})
 
-	r.POST("/api/congestion-events", func(c *gin.Context) {
+	r.POST("/api/congestion-events", requireAdmin, func(c *gin.Context) {
 		var req createCongestionRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "请求体格式错误"})
@@ -98,7 +98,7 @@ func registerCongestionRoutes(r *gin.Engine, s *store.Store) {
 		c.JSON(http.StatusCreated, item)
 	})
 
-	r.PATCH("/api/congestion-events/:id/close", func(c *gin.Context) {
+	r.PATCH("/api/congestion-events/:id/close", requireAdmin, func(c *gin.Context) {
 		id, ok := parseID(c)
 		if !ok {
 			return
@@ -116,7 +116,7 @@ func registerCongestionRoutes(r *gin.Engine, s *store.Store) {
 		}
 	})
 
-	r.DELETE("/api/congestion-events/:id", func(c *gin.Context) {
+	r.DELETE("/api/congestion-events/:id", requireAdmin, func(c *gin.Context) {
 		id, ok := parseID(c)
 		if !ok {
 			return

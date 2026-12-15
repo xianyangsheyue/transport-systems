@@ -25,7 +25,7 @@ func registerManageRoutes(r *gin.Engine, s *store.Store) {
 		respond(c, items, err)
 	})
 
-	r.POST("/api/segments", func(c *gin.Context) {
+	r.POST("/api/segments", requireAdmin, func(c *gin.Context) {
 		var req store.SegmentInput
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "请求体格式错误"})
@@ -43,7 +43,7 @@ func registerManageRoutes(r *gin.Engine, s *store.Store) {
 		c.JSON(http.StatusCreated, item)
 	})
 
-	r.PUT("/api/segments/:id", func(c *gin.Context) {
+	r.PUT("/api/segments/:id", requireAdmin, func(c *gin.Context) {
 		id, ok := parseID(c)
 		if !ok {
 			return
@@ -65,7 +65,7 @@ func registerManageRoutes(r *gin.Engine, s *store.Store) {
 		c.JSON(http.StatusOK, item)
 	})
 
-	r.DELETE("/api/segments/:id", func(c *gin.Context) {
+	r.DELETE("/api/segments/:id", requireAdmin, func(c *gin.Context) {
 		id, ok := parseID(c)
 		if !ok {
 			return
@@ -84,7 +84,7 @@ func registerManageRoutes(r *gin.Engine, s *store.Store) {
 		respond(c, items, err)
 	})
 
-	r.POST("/api/checkpoints", func(c *gin.Context) {
+	r.POST("/api/checkpoints", requireAdmin, func(c *gin.Context) {
 		var req store.CheckpointInput
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "请求体格式错误"})
@@ -102,7 +102,7 @@ func registerManageRoutes(r *gin.Engine, s *store.Store) {
 		c.JSON(http.StatusCreated, item)
 	})
 
-	r.PUT("/api/checkpoints/:id", func(c *gin.Context) {
+	r.PUT("/api/checkpoints/:id", requireAdmin, func(c *gin.Context) {
 		id, ok := parseID(c)
 		if !ok {
 			return
@@ -124,7 +124,7 @@ func registerManageRoutes(r *gin.Engine, s *store.Store) {
 		c.JSON(http.StatusOK, item)
 	})
 
-	r.DELETE("/api/checkpoints/:id", func(c *gin.Context) {
+	r.DELETE("/api/checkpoints/:id", requireAdmin, func(c *gin.Context) {
 		id, ok := parseID(c)
 		if !ok {
 			return

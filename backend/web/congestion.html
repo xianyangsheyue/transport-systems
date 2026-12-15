@@ -6,7 +6,7 @@
 <title>拥堵事件管理 · 城市交通流量分析</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body data-page="congestion">
 
 <header class="page-head">
   <div>
@@ -14,18 +14,22 @@
     <p class="sub">录入新事件、结束进行中的事件、删除历史记录</p>
     <nav class="nav">
       <a href="/">仪表盘</a>
-      <a href="/vehicles">车辆查询</a>
-      <a class="active" href="/congestion">拥堵管理</a>
-      <a href="/manage">基础数据</a>
+      <a class="admin-nav" href="/vehicles">车辆查询</a>
+      <a class="active admin-nav" href="/congestion">拥堵管理</a>
+      <a class="admin-nav" href="/manage">基础数据</a>
     </nav>
   </div>
-  <span class="badge">PostgreSQL · Go · ECharts</span>
+  <div class="head-actions">
+    <span class="user-chip" id="user-chip"></span>
+    <button class="btn secondary btn-sm" type="button" id="logout-btn">退出</button>
+    <span class="badge">PostgreSQL · Go · ECharts</span>
+  </div>
 </header>
 
 <div id="error" class="error" hidden></div>
 
 <main>
-  <section class="card">
+  <section class="card admin-only">
     <h2 class="section-title">新增拥堵事件</h2>
     <form class="toolbar" id="create-form">
       <div class="field">
@@ -105,6 +109,7 @@
 
 <footer class="page-foot">数据来源：traffic 库 · congestion_event</footer>
 
+<script src="/static/auth.js"></script>
 <script src="/static/common.js"></script>
 <script src="/static/congestion.js"></script>
 </body>
