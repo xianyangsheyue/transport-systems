@@ -20,9 +20,15 @@ async function sendJSON(method, url, payload) {
 async function loadRegions() {
   try {
     const items = await getJSON('/api/regions');
-    $('seg-region').innerHTML = items
-      .map((r) => `<option value="${r.region_id}">${escapeHtml(r.region_name)}（${escapeHtml(r.region_type)}）</option>`)
-      .join('');
+    const districts = items.filter((r) => r.region_type === '区');
+    const streets = items.filter((r) => r.region_type === '街道' || r.region_type === '乡镇');
+    // 按区分组,街道作为 optgroup 的选项
+    $('seg-region').innerHTML = districts.map((d) => {
+      const kids = streets.filter((s) => s.parent_region_id === d.region_id);
+      return `<optgroup label="${escapeHtml(d.region_name)}">` +
+        kids.map((s) => `<option value="${s.region_id}">${escapeHtml(s.region_name)}</option>`).join('') +
+        '</optgroup>';
+    }).join('');
   } catch (err) {
     showError('error', `区域加载失败：${err.message}`);
   }
@@ -102,6 +108,8 @@ $('segment-form').addEventListener('submit', async (event) => {
   };
 
   const id = $('seg-id').value;
+  const btn = $('seg-submit');
+  btn.disabled = true;
   try {
     if (id) {
       await sendJSON('PUT', `/api/segments/${id}`, payload);
@@ -110,8 +118,11 @@ $('segment-form').addEventListener('submit', async (event) => {
     }
     resetSegmentForm();
     await loadSegments();
+    showToast(id ? '路段已更新' : '路段已新增');
   } catch (err) {
     showError('error', `保存路段失败：${err.message}`);
+  } finally {
+    btn.disabled = false;
   }
 });
 
@@ -173,6 +184,8 @@ $('checkpoint-form').addEventListener('submit', async (event) => {
   };
 
   const id = $('cp-id').value;
+  const btn = $('cp-submit');
+  btn.disabled = true;
   try {
     if (id) {
       await sendJSON('PUT', `/api/checkpoints/${id}`, payload);
@@ -181,8 +194,11 @@ $('checkpoint-form').addEventListener('submit', async (event) => {
     }
     resetCheckpointForm();
     await loadCheckpoints();
+    showToast(id ? '卡口已更新' : '卡口已新增');
   } catch (err) {
     showError('error', `保存卡口失败：${err.message}`);
+  } finally {
+    btn.disabled = false;
   }
 });
 
@@ -219,6 +235,7 @@ $('segment-rows').addEventListener('click', async (event) => {
         throw new Error(body.error || `HTTP ${res.status}`);
       }
       await loadSegments();
+      showToast('路段已删除');
     } catch (err) {
       showError('error', `删除路段失败：${err.message}`);
     }
@@ -252,6 +269,7 @@ $('checkpoint-rows').addEventListener('click', async (event) => {
         throw new Error(body.error || `HTTP ${res.status}`);
       }
       await loadCheckpoints();
+      showToast('卡口已删除');
     } catch (err) {
       showError('error', `删除卡口失败：${err.message}`);
     }

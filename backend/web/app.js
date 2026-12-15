@@ -107,7 +107,7 @@ function lineOption(t, categories, values, color, { area = false, suffix = '' } 
   };
 }
 
-function barOption(t, categories, values, color, { suffix = '', showLabels = false } = {}) {
+function barOption(t, categories, values, color, { suffix = '', showLabels = false, xInterval = 'auto' } = {}) {
   return {
     textStyle: { fontFamily: FONT },
     grid: { left: 56, right: 24, top: 24, bottom: 36 },
@@ -117,7 +117,7 @@ function barOption(t, categories, values, color, { suffix = '', showLabels = fal
       data: categories,
       axisLine: { lineStyle: { color: t.axis } },
       axisTick: { show: false },
-      axisLabel: { color: t.sub, fontSize: 11 },
+      axisLabel: { color: t.sub, fontSize: 11, interval: xInterval },
     },
     yAxis: {
       type: 'value',
@@ -235,7 +235,7 @@ function renderCharts() {
 
   mount('chart-monthly',
     barOption(t, DATA.monthly.map((item) => item.month.slice(5) + '月'),
-      DATA.monthly.map((item) => item.pass_count), t.blue, { suffix: ' 辆次' }));
+      DATA.monthly.map((item) => item.pass_count), t.blue, { suffix: ' 辆次', xInterval: 0 }));
 
   mount('chart-congestion-top',
     hBarOption(t, DATA.congestionTop.map((item) => item.road_segment_name),
@@ -329,6 +329,16 @@ function renderRealtime(items) {
   if (!items || items.length === 0) {
     grid.innerHTML = '<p class="muted">暂无实时数据（未配置 AMAP_KEY 或尚未采集）</p>';
     return;
+  }
+
+  const order = ['严重拥堵', '拥堵', '缓行', '畅通'];
+  const counts = {};
+  items.forEach((item) => { counts[item.status] = (counts[item.status] || 0) + 1; });
+  const summary = document.getElementById('realtime-summary');
+  if (summary) {
+    summary.innerHTML = order
+      .map((k) => `<span class="rt-count"><span class="dot ${STATUS_CLASS[k]}"></span>${k} ${counts[k] || 0}</span>`)
+      .join('');
   }
 
   grid.innerHTML = items.map((item) => {

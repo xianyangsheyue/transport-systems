@@ -83,6 +83,11 @@ async function loadList(resetPage = false) {
   showError('error', '');
   try {
     const data = await getJSON(`/api/congestion-events?${listParams()}`);
+    // 删除/结束后当前页可能变空,自动回到上一页
+    if (data.items.length === 0 && state.page > 1) {
+      state.page -= 1;
+      return loadList();
+    }
     state.total = data.total;
     renderRows(data.items);
     renderPager();
@@ -104,6 +109,7 @@ async function closeEvent(id) {
         }
       });
     await loadList();
+    showToast('事件已结束');
   } catch (err) {
     showError('error', `结束失败：${err.message}`);
   }
@@ -118,6 +124,7 @@ async function deleteEvent(id) {
       throw new Error(body.error || `HTTP ${res.status}`);
     }
     await loadList();
+    showToast('事件已删除');
   } catch (err) {
     showError('error', `删除失败：${err.message}`);
   }
@@ -135,6 +142,8 @@ $('create-form').addEventListener('submit', async (event) => {
     cause: $('cause').value.trim(),
   };
 
+  const submitBtn = $('create-form').querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
   try {
     const res = await fetch('/api/congestion-events', {
       method: 'POST',
@@ -147,8 +156,11 @@ $('create-form').addEventListener('submit', async (event) => {
     }
     $('cause').value = '';
     await loadList(true);
+    showToast('事件已新增');
   } catch (err) {
     showError('error', `新增失败：${err.message}`);
+  } finally {
+    submitBtn.disabled = false;
   }
 });
 
