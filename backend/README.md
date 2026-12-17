@@ -24,7 +24,7 @@ backend/
 前置：PostgreSQL 已启动，且已执行
 
 ```
-00_reset → 01_schema → 02_partition → 03_index → 04_seed → 06_realtime → 07_views_triggers → 08_add_event_vehicle
+00_reset → 01_schema → 02_partition → 03_index → 04_seed → 06_realtime → 07_views_triggers
 ```
 
 （`05_analysis.sql` 是分析查询演示，不参与建库流程。）
