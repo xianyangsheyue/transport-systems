@@ -24,7 +24,7 @@ backend/
 前置：PostgreSQL 已启动，且已执行
 
 ```
-00_reset → 01_schema → 02_partition → 03_index → 04_seed → 06_realtime → 07_views_triggers → 09_fix_segment_geo
+00_reset → 01_schema → 02_partition → 03_index → 04_seed → 06_realtime → 07_views_triggers → 09_fix_segment_geo → 10_monitor
 ```
 
 （`05_analysis.sql` 是分析查询演示，不参与建库流程。）
@@ -231,9 +231,27 @@ web/
 
 ## 页面
 
-| 路径 | 内容 |
-|---|---|
-| `/` | 仪表盘（KPI + 9 张图表） |
-| `/vehicles` | 车辆查询（分页 + 导出） |
-| `/congestion` | 拥堵事件管理（新增 / 结束 / 删除） |
-| `/manage` | 基础数据管理（路段、卡口的新增 / 修改 / 删除） |
+| 路径 | 内容 | 权限 |
+|---|---|---|
+| `/` | 实时监测：真实路况、告警通知、关注路段、近 7 天拥堵比/车速趋势、今日天气、最近用户上报 | 登录用户 |
+| `/congestion` | 事故与拥堵上报（真实 UGC 增删改） | 登录用户（普通用户仅管理自己上报的） |
+| `/benchmark` | 性能压测数据集（10 万条模拟过车记录，分区裁剪 EXPLAIN 演示） | 管理员 |
+| `/vehicles` | 车辆查询（分页 + 导出） | 管理员 |
+| `/manage` | 基础数据管理（路段、卡口的新增 / 修改 / 删除） | 管理员 |
+
+### 监测工具接口（真实数据）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/monitor/summary` | 监测概览（路段状态统计、关注数、今日上报、未读告警、今日天气） |
+| GET/POST/DELETE | `/api/watch`、`/api/watch/:segment_id` | 我的关注路段 |
+| GET | `/api/alerts?limit=20` | 我的告警列表与未读数 |
+| POST | `/api/alerts/:id/read`、`/api/alerts/read-all` | 标记已读 |
+| GET | `/api/weather/today` | 今日天气与近 7 天真实天气 |
+| GET | `/api/realtime-trend?days=7` | 真实采集路况按小时聚合（拥堵比、车速、拥堵样本数） |
+| GET | `/api/reports/recent` | 最近用户上报（UGC） |
+| PUT | `/api/congestion-events/:id` | 编辑上报（管理员或上报人本人） |
+| GET | `/api/benchmark/partition?month=2026-03` | 分区裁剪 EXPLAIN ANALYZE 演示 |
+
+说明：用户上报的事件 `reporter_id` 非空；实时自动事件 `cause='实时路况自动生成'`；模拟种子事件两者皆空。
+基准/模拟视图（v_congestion_ranking、v_congestion_causes）只统计种子事件，与真实上报隔离。

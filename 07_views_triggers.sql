@@ -69,6 +69,8 @@ FROM congestion_event c
 JOIN road_segment s ON s.road_segment_id = c.road_segment_id
 WHERE c.start_time >= TIMESTAMPTZ '2026-01-01 00:00:00+08'
   AND c.start_time <  TIMESTAMPTZ '2027-01-01 00:00:00+08'
+  AND c.reporter_id IS NULL
+  AND c.cause IS DISTINCT FROM '实时路况自动生成'
 GROUP BY s.road_segment_id, s.road_segment_name
 ORDER BY event_count DESC, avg_level DESC;
 
@@ -81,6 +83,8 @@ SELECT
 FROM congestion_event
 WHERE start_time >= TIMESTAMPTZ '2026-01-01 00:00:00+08'
   AND start_time <  TIMESTAMPTZ '2027-01-01 00:00:00+08'
+  AND reporter_id IS NULL
+  AND cause IS DISTINCT FROM '实时路况自动生成'
 GROUP BY 1
 ORDER BY event_count DESC;
 

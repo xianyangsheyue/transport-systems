@@ -19,6 +19,14 @@ type createCongestionRequest struct {
 	StartTime     string `json:"start_time"` // 可选,RFC3339 或 2006-01-02 15:04:05
 	Level         int    `json:"level"`
 	Cause         string `json:"cause"`
+	Description   string `json:"description"`
+}
+
+type updateCongestionRequest struct {
+	RoadSegmentID int    `json:"road_segment_id"`
+	Level         int    `json:"level"`
+	Cause         string `json:"cause"`
+	Description   string `json:"description"`
 }
 
 func registerCongestionRoutes(r *gin.Engine, s *store.Store) {
@@ -46,22 +54,15 @@ func registerCongestionRoutes(r *gin.Engine, s *store.Store) {
 		})
 	})
 
-	r.POST("/api/congestion-events", requireAdmin, func(c *gin.Context) {
+	// 用户上报:所有登录用户都可以提交
+	r.POST("/api/congestion-events", func(c *gin.Context) {
 		var req createCongestionRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "请求体格式错误"})
 			return
 		}
-		if req.RoadSegmentID <= 0 {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "请选择路段"})
-			return
-		}
-		if req.Level < 1 || req.Level > 5 {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "拥堵等级必须在 1~5 之间"})
-			return
-		}
-		if utf8.RuneCountInString(req.Cause) > 100 {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "原因不能超过 100 个字符"})
+		if msg := validateEvent(req.RoadSegmentID, req.Level, req.Cause, req.Description); msg != "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 			return
 		}
 
@@ -75,34 +76,90 @@ func registerCongestionRoutes(r *gin.Engine, s *store.Store) {
 			start = &t
 		}
 
+		reporterID := c.GetInt("user_id")
 		item, err := s.CreateCongestion(c, store.CreateCongestionInput{
 			RoadSegmentID: req.RoadSegmentID,
 			StartTime:     start,
 			Level:         req.Level,
 			Cause:         strings.TrimSpace(req.Cause),
+			Description:   strings.TrimSpace(req.Description),
+			ReporterID:    &reporterID,
 		})
 		if err != nil {
-			if e := pgError(err); e != nil {
-				switch e.Code {
-				case "23503": // 外键不存在
-					c.JSON(http.StatusBadRequest, gin.H{"error": "路段不存在"})
-					return
-				case "23514": // 触发器/约束校验失败
-					c.JSON(http.StatusBadRequest, gin.H{"error": e.Message})
-					return
-				}
-			}
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			handleWriteError(c, err, false)
 			return
 		}
+
+		// 给关注该路段的用户发告警
+		alertType := "拥堵上报"
+		if item.Cause == "交通事故" {
+			alertType = "事故上报"
+		}
+		detail := item.Cause
+		if detail == "" {
+			detail = "用户上报"
+		}
+		_ = s.AddAlertsForSegment(c, item.RoadSegmentID, alertType, item.Level,
+			detail+"（等级 "+strconv.Itoa(item.Level)+"）", &item.EventID)
+
 		c.JSON(http.StatusCreated, item)
 	})
 
-	r.PATCH("/api/congestion-events/:id/close", requireAdmin, func(c *gin.Context) {
+	// 修改事件:管理员或上报人本人
+	r.PUT("/api/congestion-events/:id", func(c *gin.Context) {
 		id, ok := parseID(c)
 		if !ok {
 			return
 		}
+		event, err := s.GetCongestion(c, id)
+		if err != nil {
+			handleWriteError(c, err, false)
+			return
+		}
+		if !canManageEvent(c, event) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "只能修改自己上报的事件"})
+			return
+		}
+
+		var req updateCongestionRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "请求体格式错误"})
+			return
+		}
+		if msg := validateEvent(req.RoadSegmentID, req.Level, req.Cause, req.Description); msg != "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": msg})
+			return
+		}
+
+		item, err := s.UpdateCongestion(c, id, store.UpdateCongestionInput{
+			RoadSegmentID: req.RoadSegmentID,
+			Level:         req.Level,
+			Cause:         strings.TrimSpace(req.Cause),
+			Description:   strings.TrimSpace(req.Description),
+		})
+		if err != nil {
+			handleWriteError(c, err, false)
+			return
+		}
+		c.JSON(http.StatusOK, item)
+	})
+
+	// 结束事件:管理员或上报人本人
+	r.PATCH("/api/congestion-events/:id/close", func(c *gin.Context) {
+		id, ok := parseID(c)
+		if !ok {
+			return
+		}
+		event, err := s.GetCongestion(c, id)
+		if err != nil {
+			handleWriteError(c, err, false)
+			return
+		}
+		if !canManageEvent(c, event) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "只能结束自己上报的事件"})
+			return
+		}
+
 		item, err := s.CloseCongestion(c, id)
 		switch {
 		case err == nil:
@@ -116,21 +173,53 @@ func registerCongestionRoutes(r *gin.Engine, s *store.Store) {
 		}
 	})
 
-	r.DELETE("/api/congestion-events/:id", requireAdmin, func(c *gin.Context) {
+	// 删除事件:管理员或上报人本人
+	r.DELETE("/api/congestion-events/:id", func(c *gin.Context) {
 		id, ok := parseID(c)
 		if !ok {
 			return
 		}
-		err := s.DeleteCongestion(c, id)
-		switch {
-		case err == nil:
-			c.Status(http.StatusNoContent)
-		case errors.Is(err, store.ErrNotFound):
-			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
-		default:
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		event, err := s.GetCongestion(c, id)
+		if err != nil {
+			handleWriteError(c, err, true)
+			return
 		}
+		if !canManageEvent(c, event) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "只能删除自己上报的事件"})
+			return
+		}
+
+		if err := s.DeleteCongestion(c, id); err != nil {
+			handleWriteError(c, err, true)
+			return
+		}
+		c.Status(http.StatusNoContent)
 	})
+}
+
+func validateEvent(segmentID, level int, cause, description string) string {
+	if segmentID <= 0 {
+		return "请选择路段"
+	}
+	if level < 1 || level > 5 {
+		return "拥堵等级必须在 1~5 之间"
+	}
+	if utf8.RuneCountInString(cause) > 100 {
+		return "原因不能超过 100 个字符"
+	}
+	if utf8.RuneCountInString(description) > 200 {
+		return "描述不能超过 200 个字符"
+	}
+	return ""
+}
+
+// canManageEvent 管理员可以管理所有事件;普通用户只能管理自己上报的事件。
+func canManageEvent(c *gin.Context, event *store.CongestionEvent) bool {
+	if c.GetString("role") == "admin" {
+		return true
+	}
+	uid := c.GetInt("user_id")
+	return event.ReporterID != nil && *event.ReporterID == uid
 }
 
 func parseID(c *gin.Context) (int64, bool) {

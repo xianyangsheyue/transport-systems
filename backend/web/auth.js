@@ -19,9 +19,10 @@
 
     body.dataset.role = user.role;
 
-    // 普通用户只能看仪表盘,访问其他页面时跳回首页
+    // 普通用户可以查看实时监测并上报事件;其他管理页面仅管理员可进
     const page = body.dataset.page;
-    if (page && page !== 'dashboard' && user.role !== 'admin') {
+    const userPages = ['dashboard', 'congestion'];
+    if (page && !userPages.includes(page) && user.role !== 'admin') {
       location.replace('/');
       return;
     }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>城市交通流量分析 · 2026</title>
+<title>通勤路段拥堵监测与事故上报</title>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23257de0'/%3E%3Cpath d='M7 23l6-13 4 8 3-5 5 10z' fill='%23fff'/%3E%3C/svg%3E">
 </head>
@@ -11,12 +11,13 @@
 
 <header class="page-head">
   <div>
-    <h1>城市交通流量分析</h1>
-    <p class="sub">哈尔滨市 · 2026 年 · 100,000 条过车记录 · 40 个卡口 · 过车记录为模拟数据，路况与历史天气为真实数据</p>
+    <h1>通勤路段拥堵监测与事故上报</h1>
+    <p class="sub">真实数据：高德路径规划路况推算 · Open-Meteo 天气 · 用户实时上报 · 哈尔滨 20 个通勤路段</p>
     <nav class="nav">
-      <a class="active" href="/">仪表盘</a>
+      <a class="active" href="/">实时监测</a>
+      <a href="/congestion">事故上报</a>
+      <a class="admin-nav" href="/benchmark">压测数据集</a>
       <a class="admin-nav" href="/vehicles">车辆查询</a>
-      <a class="admin-nav" href="/congestion">拥堵管理</a>
       <a class="admin-nav" href="/manage">基础数据</a>
     </nav>
   </div>
@@ -24,7 +25,6 @@
     <span class="user-chip" id="user-chip"></span>
     <button class="btn secondary btn-sm" type="button" id="logout-btn">退出</button>
     <button class="btn secondary" type="button" id="nl2sql-open">智能查询</button>
-    <span class="badge">PostgreSQL · Go · ECharts</span>
   </div>
 </header>
 
@@ -32,27 +32,36 @@
 
 <main>
 
-  <!-- KPI -->
-  <section class="kpis" aria-label="关键指标">
+  <section class="kpis kpis-6" aria-label="监测概览">
     <div class="kpi">
-      <span class="kpi-label">全年过车总量</span>
-      <span class="kpi-value" id="kpi-total">—</span>
-      <span class="kpi-unit">辆次</span>
-    </div>
-    <div class="kpi">
-      <span class="kpi-label">平均车速</span>
-      <span class="kpi-value" id="kpi-speed">—</span>
-      <span class="kpi-unit">km/h</span>
-    </div>
-    <div class="kpi">
-      <span class="kpi-label">拥堵事件</span>
-      <span class="kpi-value" id="kpi-events">—</span>
-      <span class="kpi-unit">起</span>
-    </div>
-    <div class="kpi">
-      <span class="kpi-label">覆盖行政区</span>
-      <span class="kpi-value" id="kpi-districts">—</span>
+      <span class="kpi-label">监测路段</span>
+      <span class="kpi-value" id="kpi-segments">—</span>
       <span class="kpi-unit">个</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">严重拥堵</span>
+      <span class="kpi-value" id="kpi-severe">—</span>
+      <span class="kpi-unit">个路段</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">拥堵</span>
+      <span class="kpi-value" id="kpi-congested">—</span>
+      <span class="kpi-unit">个路段</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">我关注的路段</span>
+      <span class="kpi-value" id="kpi-watch">—</span>
+      <span class="kpi-unit">个</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">今日用户上报</span>
+      <span class="kpi-value" id="kpi-reports">—</span>
+      <span class="kpi-unit">条</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">今日天气</span>
+      <span class="kpi-value" id="kpi-weather" style="font-size:24px">—</span>
+      <span class="kpi-unit" id="kpi-weather-sub">Open-Meteo 实况</span>
     </div>
   </section>
 
@@ -62,7 +71,7 @@
     <article class="card span-2" id="card-realtime">
       <div class="card-head">
         <h2>实时路况</h2>
-        <p id="realtime-sub"><span id="realtime-updated">高德路径规划推算 · 每分钟自动刷新</span> <span class="src src-real" id="realtime-src">真实</span></p>
+        <p id="realtime-sub"><span id="realtime-updated">高德路径规划推算 · 每 10 分钟采集</span> <span class="src src-real">真实</span></p>
       </div>
       <div class="rt-summary" id="realtime-summary"></div>
       <div class="rt-grid" id="realtime-grid">
@@ -71,125 +80,100 @@
       <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
     </article>
 
-    <!-- 工作日 / 周末 -->
-    <article class="card" id="card-day-type">
-      <div class="card-head">
-        <h2>工作日 vs 周末</h2>
-        <p>流量与平均车速对比 <span class="src src-sim">模拟</span></p>
-      </div>
-      <div class="cmp" id="day-type-compare"></div>
-      <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
-    </article>
-
-    <!-- 小时流量 -->
-    <article class="card span-2" id="card-hourly-flow">
-      <div class="card-head">
-        <h2>全天各小时过车量</h2>
-        <p>早晚高峰 7–9 点、17–19 点，流量约为平峰的 5 倍 <span class="src src-sim">模拟</span></p>
-      </div>
-      <div class="chart tall" id="chart-hourly-flow" role="img" aria-label="全天各小时过车量折线图"></div>
-      <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
-    </article>
-
-    <!-- 小时车速 -->
-    <article class="card" id="card-hourly-speed">
-      <div class="card-head">
-        <h2>全天各小时平均车速</h2>
-        <p>高峰时段车速降至平峰的一半左右 <span class="src src-sim">模拟</span></p>
-      </div>
-      <div class="chart tall" id="chart-hourly-speed" role="img" aria-label="全天各小时平均车速折线图"></div>
-      <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
-    </article>
-
-    <!-- 真实采集:近 7 天各小时平均通行速度 -->
-    <article class="card" id="card-rt-hourly">
-      <div class="card-head">
-        <h2>近 7 天各小时平均通行速度</h2>
-        <p>实时采集聚合 <span class="src src-sim" id="rt-hourly-src">—</span></p>
-      </div>
-      <div class="chart" id="chart-rt-hourly" role="img" aria-label="近7天各小时平均通行速度折线图"></div>
-      <p class="muted" id="rt-hourly-empty" hidden>暂无采集数据，配置 AMAP_KEY 并运行一段时间后出现</p>
-      <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
-    </article>
-
-    <!-- 月度趋势 -->
-    <article class="card" id="card-monthly">
+    <!-- 告警通知 -->
+    <article class="card" id="card-alerts">
       <div class="card-head with-action">
         <div>
-          <h2>月度流量趋势</h2>
-          <p>2026 年 1–12 月，每月过车量 <span class="src src-sim">模拟</span></p>
+          <h2>告警通知 <span class="alert-badge" id="alert-unread" hidden>0</span></h2>
+          <p>关注路段出现严重拥堵或事故上报时提醒</p>
         </div>
-        <a class="btn-link" href="/api/export/monthly-trend.csv">导出 CSV</a>
+        <button class="btn-link" type="button" id="alert-read-all" style="background:none;border:none;cursor:pointer">全部已读</button>
       </div>
-      <div class="chart" id="chart-monthly" role="img" aria-label="月度流量柱状图"></div>
+      <div class="alert-list" id="alert-list"><p class="muted">加载中…</p></div>
+    </article>
+
+    <!-- 我的关注路段 -->
+    <article class="card" id="card-watch">
+      <div class="card-head">
+        <h2>我的关注路段</h2>
+        <p>关注后该路段拥堵/事故会触发告警</p>
+      </div>
+      <div class="toolbar" style="margin-bottom:10px">
+        <div class="field grow">
+          <label for="watch-select">添加关注路段</label>
+          <select id="watch-select"></select>
+        </div>
+        <button class="btn" type="button" id="watch-add">添加关注</button>
+      </div>
+      <div class="watch-list" id="watch-list"><p class="muted">加载中…</p></div>
+    </article>
+
+    <!-- 真实历史趋势:平均拥堵比 -->
+    <article class="card" id="card-trend-ratio">
+      <div class="card-head">
+        <h2>近 7 天平均拥堵比趋势</h2>
+        <p>按小时聚合真实采集数据（ratio = 实际耗时 ÷ 畅通应耗时） <span class="src src-real">真实</span></p>
+      </div>
+      <div class="chart" id="chart-trend-ratio" role="img" aria-label="近7天平均拥堵比趋势折线图"></div>
+      <p class="muted" id="trend-ratio-empty" hidden>采集数据不足，系统持续运行后将逐步积累</p>
       <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
     </article>
 
-    <!-- 拥堵 Top10 -->
-    <article class="card" id="card-congestion-top">
+    <!-- 真实历史趋势:平均车速 -->
+    <article class="card" id="card-trend-speed">
       <div class="card-head">
-        <h2>拥堵最严重的路段 Top 10</h2>
-        <p>按拥堵事件次数排序 <span class="src src-mix">混合</span></p>
+        <h2>近 7 天平均通行速度趋势</h2>
+        <p>按小时聚合真实采集数据 <span class="src src-real">真实</span></p>
       </div>
-      <div class="chart tall" id="chart-congestion-top" role="img" aria-label="拥堵最严重路段排行榜"></div>
+      <div class="chart" id="chart-trend-speed" role="img" aria-label="近7天平均通行速度趋势折线图"></div>
+      <p class="muted" id="trend-speed-empty" hidden>采集数据不足，系统持续运行后将逐步积累</p>
       <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
     </article>
 
-    <!-- 拥堵原因 -->
-    <article class="card" id="card-congestion-causes">
+    <!-- 今日天气 -->
+    <article class="card" id="card-weather-today">
       <div class="card-head">
-        <h2>拥堵原因构成</h2>
-        <p>按事件次数排序，括号内为占比 <span class="src src-mix">混合</span></p>
+        <h2>今日天气</h2>
+        <p>真实天气数据（Open-Meteo） <span class="src src-real">真实</span></p>
       </div>
-      <div class="chart" id="chart-congestion-causes" role="img" aria-label="拥堵原因构成条形图"></div>
-      <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
+      <div id="weather-today" class="weather-today"><p class="muted">加载中…</p></div>
+      <div id="weather-recent" class="weather-recent"></div>
     </article>
 
-    <!-- 天气 -->
-    <article class="card" id="card-weather">
-      <div class="card-head">
-        <h2>天气对平均车速的影响</h2>
-        <p>雨、雪、雾天车速明显下降，历史天气来自 Open-Meteo <span class="src src-real">真实</span></p>
+    <!-- 最近用户上报 -->
+    <article class="card span-2" id="card-recent-reports">
+      <div class="card-head with-action">
+        <div>
+          <h2>最近用户上报</h2>
+          <p>用户手动上报的事故与拥堵（真实 UGC） <span class="src src-real">真实</span></p>
+        </div>
+        <a class="btn-link" href="/congestion">去上报 / 管理 →</a>
       </div>
-      <div class="chart" id="chart-weather" role="img" aria-label="不同天气下的平均车速柱状图"></div>
-      <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
-    </article>
-
-    <!-- 各区排名 -->
-    <article class="card" id="card-district">
-      <div class="card-head">
-        <h2>各行政区过车量</h2>
-        <p>按过车量从高到低排序 <span class="src src-sim">模拟</span></p>
+      <div class="table-scroll">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>路段</th>
+              <th>类型</th>
+              <th class="num">等级</th>
+              <th>上报人</th>
+              <th>描述</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="recent-report-rows">
+            <tr><td colspan="7" class="muted">加载中…</td></tr>
+          </tbody>
+        </table>
       </div>
-      <div class="chart" id="chart-district" role="img" aria-label="各行政区过车量条形图"></div>
-      <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
-    </article>
-
-    <!-- 车型构成 -->
-    <article class="card" id="card-vehicle">
-      <div class="card-head">
-        <h2>车型构成</h2>
-        <p>小型车占绝大多数 <span class="src src-sim">模拟</span></p>
-      </div>
-      <div class="chart" id="chart-vehicle" role="img" aria-label="车型构成条形图"></div>
-      <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
-    </article>
-
-    <!-- 卡口 Top10 -->
-    <article class="card" id="card-checkpoint">
-      <div class="card-head">
-        <h2>最繁忙的卡口 Top 10</h2>
-        <p>按过车量排序 <span class="src src-sim">模拟</span></p>
-      </div>
-      <div class="chart tall" id="chart-checkpoint" role="img" aria-label="最繁忙卡口排行榜"></div>
-      <details class="data-table"><summary>查看数据</summary><div class="table-wrap"></div></details>
     </article>
 
   </section>
 </main>
 
 <footer class="page-foot">
-  数据来源：traffic 库 · pass_record（12 个月分区）· 查询由 Go API 提供
+  本页数据均来自真实接口与用户上报（高德路径规划 · Open-Meteo 天气 · 用户 UGC）。模拟过车记录已隔离为“性能压测数据集”，不参与本页展示。
 </footer>
 
 <div class="modal-backdrop" id="nl2sql-modal" hidden>
@@ -201,15 +185,15 @@
     <p class="muted" style="margin:0 0 10px">用中文描述想查的数据，系统会生成 SQL、执行并返回结果。</p>
     <form id="nl2sql-form">
       <textarea id="nl2sql-question" rows="3" maxlength="300"
-        placeholder="例如：2026年南岗区发生交通事故的车牌号有哪些？"></textarea>
+        placeholder="例如：现在哪些路段是拥堵状态？"></textarea>
       <div class="toolbar" style="margin-top:10px">
         <button class="btn" type="submit" id="nl2sql-submit">查询</button>
         <button class="btn secondary" type="button"
-          data-example="2026年南岗区发生交通事故的车牌号有哪些？">示例1</button>
+          data-example="现在哪些路段是拥堵状态？">示例1</button>
         <button class="btn secondary" type="button"
-          data-example="2026年哪个月过车量最多？">示例2</button>
+          data-example="现在最拥堵的路段有哪些？">示例2</button>
         <button class="btn secondary" type="button"
-          data-example="现在哪些路段是拥堵状态？">示例3</button>
+          data-example="今天有哪些用户上报的交通事故？">示例3</button>
       </div>
     </form>
     <div id="nl2sql-error" class="error" hidden style="margin:12px 0 0"></div>
@@ -226,8 +210,9 @@
 </div>
 
 <script src="/static/auth.js"></script>
+<script src="/static/common.js"></script>
 <script src="/static/echarts.min.js"></script>
-<script src="/static/app.js"></script>
+<script src="/static/monitor.js"></script>
 <script src="/static/nl2sql.js"></script>
 </body>
 </html>

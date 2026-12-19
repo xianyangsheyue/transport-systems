@@ -67,13 +67,16 @@ const schemaDoc = `你是 PostgreSQL 查询助手。数据库库名 traffic,所�
 7. sys_user(user_id, username, password_hash, role, status, created_at)
 8. pass_record(record_id, checkpoint_id -> checkpoint, vehicle_id -> vehicle, pass_time timestamptz, speed, lane_no)
    过车记录,按 pass_time 月分区
-9. congestion_event(event_id, road_segment_id -> road_segment, vehicle_id -> vehicle, start_time timestamptz, end_time timestamptz, level, cause)
+9. congestion_event(event_id, road_segment_id -> road_segment, vehicle_id -> vehicle, reporter_id -> sys_user, start_time timestamptz, end_time timestamptz, level, cause, description)
    level 1~5;end_time 为 NULL 表示事件尚未结束
    cause 取值: 交通事故 / 车流过大 / 道路施工 / 恶劣天气 / 交通管制 / 实时路况自动生成
    只有 cause='交通事故' 的事件才有 vehicle_id(涉事车辆)
+   reporter_id 非空 = 用户上报的真实事件;为空的是 seed 模拟历史或自动生成事件(可看 cause 区分)
 10. segment_status(segment_id -> road_segment, ts timestamptz, status, speed, ratio, source)
     status 取值: 畅通 / 缓行 / 拥堵 / 严重拥堵;source: amap_driving(真实) / mock(模拟)
 11. segment_geo(segment_id, start_lng, start_lat, end_lng, end_lat)
+12. segment_watch(user_id, segment_id, created_at) 用户关注的路段
+13. alert(alert_id, user_id, segment_id, alert_type, level, message, related_event_id, is_read, created_at) 告警通知
 
 可直接查询的视图:
 v_hourly_flow, v_hourly_speed, v_day_type_comparison, v_monthly_trend,
@@ -91,6 +94,8 @@ v_vehicle_type_share, v_checkpoint_top, v_realtime_latest, v_current_congestion
 - 按自然语言中的时间词换算具体日期,例如"昨天下午5点后" = 昨天 17:00 之后。
 - 查询"现在/实时/当前"路况时必须用 v_realtime_latest 或 v_current_congestion(每个路段最新一条)。
   不要对 segment_status 用全局 MAX(ts),同一轮采集各路段写入时间略有差异。
+- v_congestion_ranking / v_congestion_causes 只统计 seed 模拟历史事件(不含用户上报与自动事件);
+  查真实用户上报请直接查 congestion_event WHERE reporter_id IS NOT NULL。
 - 找"现在最拥堵的路段"默认按拥堵比:从 v_current_congestion 按 severity_rank 升序、ratio 降序
   (ratio = 实际耗时 ÷ 畅通应耗时,越大越拥堵)取第一条。
 `

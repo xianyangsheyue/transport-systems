@@ -23,6 +23,7 @@ func NewRouter(s *store.Store) *gin.Engine {
 	registerVehicleRoutes(r, s)
 	registerCongestionRoutes(r, s)
 	registerManageRoutes(r, s)
+	registerMonitorRoutes(r, s)
 	registerNl2SQLRoutes(r, s)
 	registerExportRoutes(r, s)
 
@@ -42,6 +43,9 @@ func NewRouter(s *store.Store) *gin.Engine {
 	})
 	r.GET("/login", func(c *gin.Context) {
 		c.File("./web/login.html")
+	})
+	r.GET("/benchmark", func(c *gin.Context) {
+		c.File("./web/benchmark.html")
 	})
 
 	return r

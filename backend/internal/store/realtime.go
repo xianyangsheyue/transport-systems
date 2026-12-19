@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"time"
 )
 
@@ -253,8 +254,17 @@ func (s *Store) OpenEventExists(ctx context.Context, segmentID int) (bool, error
 // EvaluateAutoEvent 根据最近 3 次路况自动开启/结束拥堵事件。
 func (s *Store) EvaluateAutoEvent(ctx context.Context, segmentID int, latestStatus string) error {
 	statuses, err := s.LastStatuses(ctx, segmentID, 3)
-	if err != nil || len(statuses) < 3 {
+	if err != nil {
 		return err
+	}
+
+	// 状态刚变为"严重拥堵"时,给关注该路段的用户发告警(只在跃迁时发一次)
+	if latestStatus == "严重拥堵" && (len(statuses) < 2 || statuses[1] != "严重拥堵") {
+		_ = s.AddAlertsForSegment(ctx, segmentID, "严重拥堵", 5, "实时路况变为严重拥堵，请关注通行", nil)
+	}
+
+	if len(statuses) < 3 {
+		return nil
 	}
 
 	allIn := func(want ...string) bool {
@@ -283,10 +293,17 @@ func (s *Store) EvaluateAutoEvent(ctx context.Context, segmentID int, latestStat
 		if latestStatus == "严重拥堵" {
 			level = 5
 		}
-		_, err := s.pool.Exec(ctx, `
+		var eventID int64
+		err := s.pool.QueryRow(ctx, `
 			INSERT INTO congestion_event (road_segment_id, start_time, level, cause)
-			VALUES ($1, now(), $2, $3)`, segmentID, level, AutoCongestionCause)
-		return err
+			VALUES ($1, now(), $2, $3)
+			RETURNING event_id`, segmentID, level, AutoCongestionCause).Scan(&eventID)
+		if err != nil {
+			return err
+		}
+		_ = s.AddAlertsForSegment(ctx, segmentID, "自动拥堵", level,
+			fmt.Sprintf("连续 3 轮拥堵，自动生成拥堵事件（等级 %d）", level), &eventID)
+		return nil
 	}
 
 	if open && allIn("畅通") {

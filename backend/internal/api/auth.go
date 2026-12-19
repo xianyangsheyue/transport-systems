@@ -76,6 +76,7 @@ func registerAuthRoutes(r *gin.Engine, s *store.Store, mgr *auth.Manager) {
 
 	r.GET("/api/auth/me", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
+			"user_id":  c.GetInt("user_id"),
 			"username": c.GetString("username"),
 			"role":     c.GetString("role"),
 		})

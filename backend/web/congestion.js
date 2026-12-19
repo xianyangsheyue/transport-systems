@@ -10,6 +10,9 @@ const state = {
   page: 1,
   size: 20,
   total: 0,
+  items: [],
+  myId: 0,
+  isAdmin: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -27,6 +30,14 @@ async function loadSegments() {
   }
 }
 
+async function loadMe() {
+  try {
+    const me = await getJSON('/api/auth/me');
+    state.myId = me.user_id || 0;
+    state.isAdmin = me.role === 'admin';
+  } catch (err) { /* auth.js 会处理跳转 */ }
+}
+
 /* ---------------- 列表 ---------------- */
 
 function listParams() {
@@ -41,10 +52,14 @@ function listParams() {
   return params.toString();
 }
 
+function canManage(item) {
+  return state.isAdmin || (item.reporter_id && item.reporter_id === state.myId);
+}
+
 function renderRows(items) {
   const tbody = $('event-rows');
   if (items.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" class="muted">没有符合条件的事件</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" class="muted">没有符合条件的事件</td></tr>';
     return;
   }
 
@@ -53,18 +68,26 @@ function renderRows(items) {
     const statusTag = open
       ? '<span class="tag open">进行中</span>'
       : '<span class="tag">已结束</span>';
-    const actions = open
-      ? `<button class="btn secondary btn-sm" data-close="${item.event_id}">结束</button>
-         <button class="btn danger btn-sm" data-delete="${item.event_id}">删除</button>`
-      : `<button class="btn danger btn-sm" data-delete="${item.event_id}">删除</button>`;
+    let actions = '';
+    if (canManage(item)) {
+      actions += `<button class="btn secondary btn-sm" data-edit="${item.event_id}">编辑</button> `;
+      if (open) {
+        actions += `<button class="btn secondary btn-sm" data-close="${item.event_id}">结束</button> `;
+      }
+      actions += `<button class="btn danger btn-sm" data-delete="${item.event_id}">删除</button>`;
+    } else {
+      actions = '<span class="muted">—</span>';
+    }
 
     return `
       <tr>
-        <td>${escapeHtml(item.road_segment_name)}</td>
         <td>${formatDateTime(item.start_time)}</td>
-        <td>${formatDateTime(item.end_time)}</td>
-        <td class="num">${escapeHtml(LEVEL_LABELS[item.level] || item.level)}</td>
+        <td>${formatDateTime(item.end_time) || '—'}</td>
+        <td>${escapeHtml(item.road_segment_name)}</td>
         <td>${escapeHtml(item.cause || '—')}</td>
+        <td class="num">${escapeHtml(LEVEL_LABELS[item.level] || item.level)}</td>
+        <td>${escapeHtml(item.description || '—')}</td>
+        <td>${escapeHtml(item.reporter_name || '系统/历史')}</td>
         <td>${statusTag}</td>
         <td>${actions}</td>
       </tr>`;
@@ -89,6 +112,7 @@ async function loadList(resetPage = false) {
       return loadList();
     }
     state.total = data.total;
+    state.items = data.items;
     renderRows(data.items);
     renderPager();
     $('summary').textContent = `共 ${fmtNum(data.total)} 条`;
@@ -97,40 +121,29 @@ async function loadList(resetPage = false) {
   }
 }
 
-/* ---------------- 操作 ---------------- */
+/* ---------------- 上报 / 编辑 ---------------- */
 
-async function closeEvent(id) {
-  try {
-    await fetch(`/api/congestion-events/${id}/close`, { method: 'PATCH' })
-      .then(async (res) => {
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          throw new Error(body.error || `HTTP ${res.status}`);
-        }
-      });
-    await loadList();
-    showToast('事件已结束');
-  } catch (err) {
-    showError('error', `结束失败：${err.message}`);
-  }
+function resetForm() {
+  $('event-id').value = '';
+  $('cause').value = '';
+  $('description').value = '';
+  $('level').value = '3';
+  $('form-title').textContent = '上报事故 / 拥堵';
+  $('submit-btn').textContent = '提交上报';
+  $('cancel-edit').hidden = true;
 }
 
-async function deleteEvent(id) {
-  if (!window.confirm('确定删除这条拥堵事件吗？')) return;
-  try {
-    const res = await fetch(`/api/congestion-events/${id}`, { method: 'DELETE' });
-    if (!res.ok && res.status !== 204) {
-      const body = await res.json().catch(() => ({}));
-      throw new Error(body.error || `HTTP ${res.status}`);
-    }
-    await loadList();
-    showToast('事件已删除');
-  } catch (err) {
-    showError('error', `删除失败：${err.message}`);
-  }
+async function sendJSON(method, url, payload) {
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (res.status === 204) return null;
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+  return body;
 }
-
-/* ---------------- 事件绑定 ---------------- */
 
 $('create-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -140,36 +153,77 @@ $('create-form').addEventListener('submit', async (event) => {
     road_segment_id: Number($('segment').value),
     level: Number($('level').value),
     cause: $('cause').value.trim(),
+    description: $('description').value.trim(),
   };
 
-  const submitBtn = $('create-form').querySelector('button[type="submit"]');
-  submitBtn.disabled = true;
+  const id = $('event-id').value;
+  const btn = $('submit-btn');
+  btn.disabled = true;
   try {
-    const res = await fetch('/api/congestion-events', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new Error(body.error || `HTTP ${res.status}`);
+    if (id) {
+      await sendJSON('PUT', `/api/congestion-events/${id}`, payload);
+      showToast('事件已更新');
+    } else {
+      await sendJSON('POST', '/api/congestion-events', payload);
+      showToast('上报成功');
     }
-    $('cause').value = '';
-    await loadList(true);
-    showToast('事件已新增');
+    resetForm();
+    await loadList(id ? false : true);
   } catch (err) {
-    showError('error', `新增失败：${err.message}`);
+    showError('error', `${id ? '保存修改' : '提交上报'}失败：${err.message}`);
   } finally {
-    submitBtn.disabled = false;
+    btn.disabled = false;
   }
 });
 
-$('event-rows').addEventListener('click', (event) => {
+$('cancel-edit').addEventListener('click', resetForm);
+
+/* ---------------- 行内操作 ---------------- */
+
+$('event-rows').addEventListener('click', async (event) => {
+  const editId = event.target.getAttribute('data-edit');
   const closeId = event.target.getAttribute('data-close');
   const deleteId = event.target.getAttribute('data-delete');
-  if (closeId) closeEvent(closeId);
-  if (deleteId) deleteEvent(deleteId);
+
+  if (editId) {
+    const item = state.items.find((x) => x.event_id === Number(editId));
+    if (!item) return;
+    $('event-id').value = item.event_id;
+    $('segment').value = item.road_segment_id;
+    $('level').value = item.level;
+    $('cause').value = item.cause || '';
+    $('description').value = item.description || '';
+    $('form-title').textContent = `编辑上报 #${item.event_id}`;
+    $('submit-btn').textContent = '保存修改';
+    $('cancel-edit').hidden = false;
+    $('create-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+
+  if (closeId) {
+    try {
+      await sendJSON('PATCH', `/api/congestion-events/${closeId}/close`);
+      await loadList();
+      showToast('事件已结束');
+    } catch (err) {
+      showError('error', `结束失败：${err.message}`);
+    }
+    return;
+  }
+
+  if (deleteId) {
+    if (!window.confirm('确定删除这条上报记录吗？')) return;
+    try {
+      await sendJSON('DELETE', `/api/congestion-events/${deleteId}`);
+      await loadList();
+      showToast('事件已删除');
+    } catch (err) {
+      showError('error', `删除失败：${err.message}`);
+    }
+  }
 });
+
+/* ---------------- 筛选 / 分页 / 导出 ---------------- */
 
 $('status').addEventListener('change', () => loadList(true));
 $('filter-level').addEventListener('change', () => loadList(true));
@@ -196,5 +250,7 @@ $('export').addEventListener('click', () => {
 
 /* ---------------- 启动 ---------------- */
 
-loadSegments();
-loadList();
+loadMe().then(() => {
+  loadSegments();
+  loadList();
+});

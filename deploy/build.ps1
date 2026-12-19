@@ -28,7 +28,7 @@ Pop-Location
 Write-Host "[3/4] copy web and sql"
 Copy-Item -Recurse (Join-Path $repoRoot "backend\web") (Join-Path $release "web")
 New-Item -ItemType Directory -Force (Join-Path $release "sql") | Out-Null
-Copy-Item (Join-Path $repoRoot "0*_*.sql") (Join-Path $release "sql")
+Copy-Item (Join-Path $repoRoot "*_*.sql") (Join-Path $release "sql")
 
 Write-Host "[4/4] copy deploy files"
 Copy-Item (Join-Path $PSScriptRoot "install.sh")             $release
