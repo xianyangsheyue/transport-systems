@@ -79,6 +79,52 @@ func (c *Collector) Run(ctx context.Context) {
 	}
 }
 
+const (
+	// 高德个人 Web 服务 Key 默认上限为 3 QPS，400ms 间隔（约 2.5 QPS）可稳定采满 20 个路段。
+	amapRequestInterval = 400 * time.Millisecond
+	amapQPSRetryBackoff = 1100 * time.Millisecond
+	amapQPSMaxRetries   = 2
+)
+
+func sleepCtx(ctx context.Context, d time.Duration) bool {
+	if d <= 0 {
+		return ctx.Err() == nil
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
+func isQPSError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "CUQPS_HAS_EXCEEDED_THE_LIMIT") || strings.Contains(msg, "(10021)")
+}
+
+func driveWithRetry(ctx context.Context, p Provider, origin, dest string, backoff time.Duration) (int, int, error) {
+	var (
+		dist, dur int
+		err       error
+	)
+	for attempt := 0; attempt <= amapQPSMaxRetries; attempt++ {
+		dist, dur, err = p.Drive(ctx, origin, dest)
+		if err == nil || !isQPSError(err) || attempt == amapQPSMaxRetries {
+			return dist, dur, err
+		}
+		if !sleepCtx(ctx, backoff) {
+			return 0, 0, ctx.Err()
+		}
+	}
+	return dist, dur, err
+}
+
 // ensureGeo 首次运行时给缺少坐标的路段做地理编码。
 func (c *Collector) ensureGeo(ctx context.Context) {
 	targets, err := c.store.SegmentsWithoutGeo(ctx)
@@ -91,7 +137,10 @@ func (c *Collector) ensureGeo(ctx context.Context) {
 	}
 	log.Printf("[collector] 开始地理编码 %d 个路段", len(targets))
 
-	for _, target := range targets {
+	for i, target := range targets {
+		if i > 0 && !sleepCtx(ctx, amapRequestInterval) {
+			return
+		}
 		if ctx.Err() != nil {
 			return
 		}
@@ -101,7 +150,9 @@ func (c *Collector) ensureGeo(ctx context.Context) {
 			log.Printf("[collector] 路段 %d 起点编码失败(%s): %v", target.SegmentID, target.StartName, err)
 			continue
 		}
-		time.Sleep(150 * time.Millisecond)
+		if !sleepCtx(ctx, amapRequestInterval) {
+			return
+		}
 
 		endLng, endLat, err := c.geocode(ctx, target.EndName)
 		if err != nil {
@@ -114,7 +165,6 @@ func (c *Collector) ensureGeo(ctx context.Context) {
 			continue
 		}
 		log.Printf("[collector] 路段 %d 坐标已保存", target.SegmentID)
-		time.Sleep(150 * time.Millisecond)
 	}
 }
 
@@ -125,7 +175,9 @@ func (c *Collector) geocode(ctx context.Context, name string) (float64, float64,
 	if err == nil {
 		return lng, lat, nil
 	}
-	time.Sleep(150 * time.Millisecond)
+	if !sleepCtx(ctx, amapRequestInterval) {
+		return 0, 0, ctx.Err()
+	}
 	return c.geocoder.Geocode(ctx, c.city+"市"+name, c.city)
 }
 
@@ -155,12 +207,17 @@ func (c *Collector) collectOnce(ctx context.Context) {
 	ok := 0
 	// 同一轮采集共用同一个时间戳,便于按轮次筛选
 	roundTS := time.Now()
-	for _, t := range targets {
+	for i, t := range targets {
+		if i > 0 && c.geocoder != nil {
+			if !sleepCtx(ctx, amapRequestInterval) {
+				return
+			}
+		}
 		if ctx.Err() != nil {
 			return
 		}
 
-		distance, duration, err := c.provider.Drive(ctx, t.origin, t.dest)
+		distance, duration, err := driveWithRetry(ctx, c.provider, t.origin, t.dest, amapQPSRetryBackoff)
 		if err != nil {
 			log.Printf("[collector] 路段 %d 查询失败: %v", t.segmentID, err)
 			continue
@@ -184,7 +241,6 @@ func (c *Collector) collectOnce(ctx context.Context) {
 			log.Printf("[collector] 路段 %d 自动事件评估失败: %v", t.segmentID, err)
 		}
 		ok++
-		time.Sleep(80 * time.Millisecond)
 	}
 
 	log.Printf("[collector] 本轮采集完成: %d/%d 个路段", ok, len(targets))
