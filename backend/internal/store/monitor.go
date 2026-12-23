@@ -3,9 +3,12 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // ---------------- 关注路段 ----------------
@@ -224,7 +227,7 @@ func (s *Store) TodayWeather(ctx context.Context) (*WeatherDay, error) {
 		d    time.Time
 	)
 	if err := row.Scan(&d, &item.Condition, &item.Temperature, &item.Rainfall, &item.Source); err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, err

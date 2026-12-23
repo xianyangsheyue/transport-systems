@@ -13,3 +13,5 @@ CREATE INDEX idx_pass_vehicle_time ON pass_record (vehicle_id, pass_time DESC);
 CREATE INDEX idx_road_segment_region ON road_segment (region_id);
 CREATE INDEX idx_checkpoint_segment ON checkpoint (road_segment_id);
 CREATE INDEX idx_congestion_segment_time ON congestion_event (road_segment_id, start_time);
+-- 同一路段同时只允许一条未结束的拥堵事件（部分唯一索引，天然并发安全）
+CREATE UNIQUE INDEX uq_congestion_single_open ON congestion_event (road_segment_id) WHERE end_time IS NULL;

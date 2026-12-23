@@ -3,6 +3,9 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // ---------------- 区域下拉 ----------------
@@ -104,7 +107,7 @@ func (s *Store) GetSegment(ctx context.Context, id int) (*SegmentRow, error) {
 		Scan(&item.ID, &item.RegionID, &item.RegionName, &item.Name,
 			&item.StartPoint, &item.EndPoint, &item.LengthM, &item.SpeedLimit, &item.LaneCount)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err
@@ -227,7 +230,7 @@ func (s *Store) GetCheckpoint(ctx context.Context, id int) (*CheckpointRow, erro
 	row := s.pool.QueryRow(ctx, checkpointAdminSelect+` WHERE c.checkpoint_id = $1`, id)
 	item, err := scanCheckpointAdmin(row)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err

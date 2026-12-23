@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 var (
@@ -130,7 +132,7 @@ func (s *Store) GetCongestion(ctx context.Context, id int64) (*CongestionEvent, 
 	row := s.pool.QueryRow(ctx, congestionSelect+` WHERE c.event_id = $1`, id)
 	item, err := scanCongestion(row)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err

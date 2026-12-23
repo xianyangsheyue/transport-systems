@@ -28,7 +28,7 @@ UPDATE road_segment SET start_point = CASE road_segment_id
     WHEN 16 THEN '冰峰路与太阳岛大道交叉口'
     WHEN 17 THEN '松北大道与雪景街交叉口'
     WHEN 18 THEN '科技五街与世茂大道交叉口'
-    WHEN 19 THEN '千源造型美发工作室'
+    WHEN 19 THEN '保国街西段路口'
     WHEN 20 THEN '新疆大街与新疆西路交叉口'
 END,
 end_point = CASE road_segment_id
@@ -47,10 +47,10 @@ end_point = CASE road_segment_id
     WHEN 13 THEN '靖宇大街与靖宇街交叉口'
     WHEN 14 THEN '南极街与滨江街交叉口'
     WHEN 15 THEN '太古街辅路'
-    WHEN 16 THEN '科技梦想小镇·宴会厅'
+    WHEN 16 THEN '太阳岛大道与科技梦想小镇路口'
     WHEN 17 THEN '利民大道与松北大道交叉口'
     WHEN 18 THEN '世茂大道'
-    WHEN 19 THEN '保国街派出所调解工作室'
+    WHEN 19 THEN '保国街派出所路口'
     WHEN 20 THEN '会宾路与新疆大街交叉口'
 END
 WHERE road_segment_id BETWEEN 1 AND 20;

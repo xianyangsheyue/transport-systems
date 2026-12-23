@@ -202,29 +202,12 @@ CREATE TRIGGER trg_checkpoint_lane_limit
     FOR EACH ROW EXECUTE FUNCTION fn_checkpoint_lane_limit();
 
 -- 2. 同一路段同时只能有一个未结束的拥堵事件
---    由实时采集自动生成或人工录入的事件都受此规则约束。
-CREATE OR REPLACE FUNCTION fn_congestion_single_open() RETURNS trigger AS $$
-BEGIN
-    IF NEW.end_time IS NULL THEN
-        IF EXISTS (
-            SELECT 1 FROM congestion_event
-            WHERE road_segment_id = NEW.road_segment_id
-              AND end_time IS NULL
-              AND event_id <> NEW.event_id
-        ) THEN
-            RAISE EXCEPTION '路段 % 已有未结束的拥堵事件', NEW.road_segment_id
-                USING ERRCODE = '23514';
-        END IF;
-    END IF;
-
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
+--    改用部分唯一索引实现，比 BEFORE INSERT 触发器在并发 READ COMMITTED 下更安全。
 DROP TRIGGER IF EXISTS trg_congestion_single_open ON congestion_event;
-CREATE TRIGGER trg_congestion_single_open
-    BEFORE INSERT OR UPDATE ON congestion_event
-    FOR EACH ROW EXECUTE FUNCTION fn_congestion_single_open();
+DROP FUNCTION IF EXISTS fn_congestion_single_open();
+CREATE UNIQUE INDEX IF NOT EXISTS uq_congestion_single_open
+    ON congestion_event (road_segment_id)
+    WHERE end_time IS NULL;
 
 -- 3. 路段车道数不能改得比其卡口的最大车道数还小
 --    与触发器 1 互为正反方向,保证 路段车道数 >= 卡口车道数 始终成立。

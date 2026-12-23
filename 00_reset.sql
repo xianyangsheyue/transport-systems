@@ -32,6 +32,8 @@ DROP FUNCTION IF EXISTS fn_congestion_single_open();
 DROP FUNCTION IF EXISTS fn_segment_lane_floor();
 
 -- 按依赖关系从子表删到父表
+DROP TABLE IF EXISTS alert;
+DROP TABLE IF EXISTS segment_watch;
 DROP TABLE IF EXISTS segment_status;
 DROP TABLE IF EXISTS segment_geo;
 DROP TABLE IF EXISTS congestion_event;

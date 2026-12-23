@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -39,7 +40,7 @@ func (s *Store) FindVehicle(ctx context.Context, plate string) (*Vehicle, error)
 		WHERE upper(plate_no) = upper($1)`, plate).
 		Scan(&v.VehicleID, &v.PlateNo, &v.VehicleType, &v.UsageType)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, err

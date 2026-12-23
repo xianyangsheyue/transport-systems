@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"os"
+	"strings"
 	"time"
 
 	"transport-api/internal/store"
@@ -40,21 +42,21 @@ func New(s *store.Store, provider Provider, geocoder GeoCoder, interval time.Dur
 	if interval <= 0 {
 		interval = 10 * time.Minute
 	}
+	city := strings.TrimSpace(os.Getenv("COLLECTOR_CITY"))
+	if city == "" {
+		city = "哈尔滨"
+	}
 	return &Collector{
 		store:    s,
 		provider: provider,
 		geocoder: geocoder,
-		city:     "哈尔滨",
+		city:     city,
 		interval: interval,
 	}
 }
 
 // Run 启动采集循环,直到 ctx 取消。
 func (c *Collector) Run(ctx context.Context) {
-	if c.geocoder != nil {
-		c.ensureGeo(ctx)
-	}
-
 	c.collectOnce(ctx)
 
 	ticker := time.NewTicker(c.interval)
@@ -135,6 +137,11 @@ type target struct {
 }
 
 func (c *Collector) collectOnce(ctx context.Context) {
+	// 每轮采集前先为新增且缺少坐标的路段补齐地理编码（无缺口时极快返回）
+	if c.geocoder != nil {
+		c.ensureGeo(ctx)
+	}
+
 	targets, err := c.loadTargets(ctx)
 	if err != nil {
 		log.Printf("[collector] 读取路段失败: %v", err)
