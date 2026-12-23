@@ -117,6 +117,41 @@ main {
   color: var(--text-secondary);
 }
 
+.kpi-filter {
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
+}
+
+.kpi-filter:hover {
+  border-color: var(--text-secondary);
+  transform: translateY(-1px);
+}
+
+.kpi-filter.is-active {
+  border-color: var(--series-1);
+  box-shadow: 0 0 0 1px var(--series-1);
+}
+
+.kpi-filter.kpi-severe.is-active {
+  border-color: #dc3c3d;
+  box-shadow: 0 0 0 1px #dc3c3d;
+}
+
+.kpi-filter.kpi-severe .kpi-value { color: #dc3c3d; }
+
+.kpi-filter.kpi-jam.is-active {
+  border-color: #f18a59;
+  box-shadow: 0 0 0 1px #f18a59;
+}
+
+.kpi-filter.kpi-jam .kpi-value { color: #f18a59; }
+
+.kpi-filter:focus-visible {
+  outline: 2px solid var(--series-1);
+  outline-offset: 2px;
+}
+
 /* ---------- 卡片网格 ---------- */
 
 .grid {
@@ -544,14 +579,69 @@ body:not([data-role="admin"]) .admin-only { display: none !important; }
 .rt-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 8px;
   align-items: center;
   margin: 2px 0 12px;
   font-size: 12.5px;
   color: var(--text-secondary);
 }
 
-.rt-count { display: inline-flex; align-items: center; gap: 6px; }
+.rt-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rt-filter {
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+
+.rt-filter:hover {
+  color: var(--text-primary);
+  border-color: var(--text-secondary);
+}
+
+.rt-filter.is-active {
+  color: var(--text-primary);
+  border-color: var(--series-1);
+  background: rgba(37, 125, 224, 0.10);
+  font-weight: 500;
+}
+
+.rt-filter[data-status-filter="严重拥堵"].is-active {
+  border-color: #dc3c3d;
+  background: rgba(220, 60, 61, 0.12);
+}
+
+.rt-filter[data-status-filter="拥堵"].is-active {
+  border-color: #f18a59;
+  background: rgba(241, 138, 89, 0.14);
+}
+
+.rt-filter:focus-visible {
+  outline: 2px solid var(--series-1);
+  outline-offset: 2px;
+}
+
+.rt-item.is-highlight {
+  border-color: rgba(220, 60, 61, 0.45);
+}
+
+.rt-empty {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 
 .btn:focus-visible,
 .nav a:focus-visible,

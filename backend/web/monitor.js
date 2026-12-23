@@ -9,6 +9,8 @@ const STATUS_CLASS = {
 
 let allSegments = [];
 let watchedSegments = [];
+let realtimeItems = [];
+let activeStatusFilter = '';
 let trendCharts = [];
 
 function tokens() {
@@ -55,40 +57,101 @@ function renderKPIs(s) {
 
 /* ---------------- 实时路况 ---------------- */
 
+function syncStatusFilterUI() {
+  document.querySelectorAll('.kpi-filter').forEach((el) => {
+    const val = el.getAttribute('data-status-filter') || '';
+    const active = val !== '' && val === activeStatusFilter;
+    el.classList.toggle('is-active', active);
+    el.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+
+  document.querySelectorAll('#realtime-summary .rt-filter').forEach((btn) => {
+    const val = btn.getAttribute('data-status-filter') || '';
+    const active = val === activeStatusFilter;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
+
+function setStatusFilter(status, opts = {}) {
+  // 点击已选中的状态（非“全部”）时切回全部；从 KPI 点击时自动滚动到实时路况卡片
+  if (status && status === activeStatusFilter && !opts.force) {
+    activeStatusFilter = '';
+  } else {
+    activeStatusFilter = status || '';
+  }
+  renderRealtimeStatus(realtimeItems);
+  if (opts.scroll) {
+    const card = document.getElementById('card-realtime');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
 function renderRealtimeStatus(items) {
+  realtimeItems = items || [];
   const grid = document.getElementById('realtime-grid');
+  const summaryEl = document.getElementById('realtime-summary');
   if (!grid) return;
 
-  if (!items || items.length === 0) {
+  if (realtimeItems.length === 0) {
+    if (summaryEl) summaryEl.innerHTML = '';
     grid.innerHTML = '<p class="muted">暂无实时路况数据（等待采集器完成第一轮采集）</p>';
+    syncStatusFilterUI();
     return;
   }
 
   const order = ['严重拥堵', '拥堵', '缓行', '畅通'];
   const counts = {};
-  items.forEach((item) => { counts[item.status] = (counts[item.status] || 0) + 1; });
-  document.getElementById('realtime-summary').innerHTML = order
-    .map((k) => `<span class="rt-count"><span class="dot ${STATUS_CLASS[k]}"></span>${k} ${counts[k] || 0}</span>`)
-    .join('');
+  realtimeItems.forEach((item) => { counts[item.status] = (counts[item.status] || 0) + 1; });
 
-  grid.innerHTML = items.map((item) => {
-    const cls = STATUS_CLASS[item.status] || '';
-    return `
-      <div class="rt-item">
-        <span class="dot ${cls}"></span>
-        <span class="rt-name">${escapeHtml(item.segment_name)}</span>
-        <span class="rt-status">${escapeHtml(item.status)}</span>
-        <span class="rt-speed">${fmtNum(item.speed)} km/h</span>
+  if (summaryEl) {
+    const allBtn = `<button type="button" class="rt-count rt-filter" data-status-filter="" aria-pressed="${activeStatusFilter === ''}">全部 ${realtimeItems.length}</button>`;
+    const statusBtns = order
+      .map((k) => `<button type="button" class="rt-count rt-filter" data-status-filter="${k}" aria-pressed="${activeStatusFilter === k}"><span class="dot ${STATUS_CLASS[k]}"></span>${k} ${counts[k] || 0}</button>`)
+      .join('');
+    summaryEl.innerHTML = allBtn + statusBtns;
+  }
+
+  const filtered = activeStatusFilter
+    ? realtimeItems
+        .filter((item) => item.status === activeStatusFilter)
+        .slice()
+        .sort((a, b) => (b.ratio || 0) - (a.ratio || 0))
+    : realtimeItems;
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `
+      <div class="rt-empty muted">
+        <span>当前没有「${escapeHtml(activeStatusFilter)}」路段</span>
+        <button type="button" class="btn-link" id="rt-clear-filter" style="background:none;border:none;cursor:pointer;padding:0">显示全部路段</button>
       </div>`;
-  }).join('');
+  } else {
+    grid.innerHTML = filtered.map((item) => {
+      const cls = STATUS_CLASS[item.status] || '';
+      const highlight = activeStatusFilter === '严重拥堵' ? ' is-highlight' : '';
+      const ratioTip = item.ratio ? ` · 拥堵比 ${item.ratio.toFixed(2)}` : '';
+      return `
+        <div class="rt-item${highlight}" title="${escapeHtml(item.segment_name)} · ${escapeHtml(item.status)} · ${fmtNum(item.speed)} km/h${ratioTip}">
+          <span class="dot ${cls}"></span>
+          <span class="rt-name">${escapeHtml(item.segment_name)}</span>
+          <span class="rt-status">${escapeHtml(item.status)}</span>
+          <span class="rt-speed">${fmtNum(item.speed)} km/h</span>
+        </div>`;
+    }).join('');
+  }
 
-  const latest = items.reduce((max, item) => (item.ts > max ? item.ts : max), items[0].ts);
+  const latest = realtimeItems.reduce((max, item) => (item.ts > max ? item.ts : max), realtimeItems[0].ts);
   const sub = document.getElementById('realtime-updated');
-  if (sub) sub.textContent = `高德路径规划推算 · 最近更新 ${formatDateTime(latest)}`;
+  if (sub) {
+    const filterNote = activeStatusFilter ? ` · 已筛选「${activeStatusFilter}」(${filtered.length}/${realtimeItems.length})` : '';
+    sub.textContent = `高德路径规划推算 · 最近更新 ${formatDateTime(latest)}${filterNote}`;
+  }
 
   fillTable('card-realtime', ['路段', '状态', '速度 (km/h)', '拥堵比', '更新时间'],
-    items.map((i) => [i.segment_name, i.status, fmtNum(i.speed),
+    filtered.map((i) => [i.segment_name, i.status, fmtNum(i.speed),
       i.ratio ? i.ratio.toFixed(2) : '—', formatDateTime(i.ts)]));
+
+  syncStatusFilterUI();
 }
 
 /* ---------------- 告警 ---------------- */
@@ -349,6 +412,32 @@ async function loadAll() {
 }
 
 /* ---------------- 交互 ---------------- */
+
+document.querySelectorAll('.kpi-filter').forEach((card) => {
+  const trigger = () => {
+    const status = card.getAttribute('data-status-filter') || '';
+    setStatusFilter(status, { scroll: true });
+  };
+  card.addEventListener('click', trigger);
+  card.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      trigger();
+    }
+  });
+});
+
+document.getElementById('realtime-summary').addEventListener('click', (event) => {
+  const btn = event.target.closest('.rt-filter');
+  if (!btn) return;
+  setStatusFilter(btn.getAttribute('data-status-filter') || '');
+});
+
+document.getElementById('realtime-grid').addEventListener('click', (event) => {
+  if (event.target.id === 'rt-clear-filter') {
+    setStatusFilter('', { force: true });
+  }
+});
 
 document.getElementById('watch-add').addEventListener('click', async () => {
   const select = document.getElementById('watch-select');
