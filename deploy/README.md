@@ -25,7 +25,7 @@ release/
 ├── server                   Linux 二进制
 ├── weather                  天气导入工具
 ├── web/                     前端静态文件
-├── sql/                     01~06 初始化 SQL
+├── sql/                     00~11 初始化与升级 SQL
 ├── install.sh
 ├── transport-api.service
 ├── weather.service / .timer
@@ -55,9 +55,9 @@ sudo bash install.sh
 1. 安装 PostgreSQL、curl、ufw
 2. 创建系统用户 `traffic`
 3. 安装程序到 `/opt/transport-api`
-4. 创建数据库 `traffic` 和应用账号 `traffic_app`（随机密码）
-5. 执行 01~06 建库脚本
-6. 生成 `/etc/transport-api.env`
+4. 创建数据库 `traffic`、主业务账号 `traffic_app` 与 NL2SQL 专用只读账号 `traffic_nl2sql`（均使用随机密码，后者显式排除 `sys_user`）
+5. 按顺序执行 `01~11` 建库与加固脚本（不含 `00_reset` / `05_analysis`）
+6. 生成 `/etc/transport-api.env`（含 `DATABASE_URL` 与 `NL2SQL_DATABASE_URL`）
 7. 安装并启动 `transport-api`、天气定时任务、备份定时任务
 8. 配置 ufw
 9. 导入真实天气并按天气重算过车记录

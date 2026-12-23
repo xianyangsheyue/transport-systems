@@ -11,23 +11,36 @@
 
 ```
 backend/
-├── cmd/server/main.go      入口：连库、注册路由、启动
+├── cmd/
+│   ├── server/main.go      入口：连库（含 NL2SQL 只读池）、采集器、路由与优雅停机
+│   └── weather/main.go     Open-Meteo 真实天气导入工具
 ├── internal/
-│   ├── db/db.go            连接池初始化
-│   ├── store/store.go      全部 SQL 与分析结果结构体
-│   └── api/router.go       HTTP 路由
+│   ├── api/                HTTP 路由、鉴权、限流、CSV 导出与安全单测
+│   ├── auth/               内存会话管理与 bcrypt 密码校验
+│   ├── collector/          高德/模拟实时路况采集器
+│   ├── db/                 主库与 NL2SQL 只读连接池初始化
+│   ├── nl2sql/             NL2SQL 提示词、SQL 提取与只读安全校验
+│   └── store/              PostgreSQL 数据访问层
+├── web/                    原生 HTML/CSS/JS 前端与 ECharts
 └── go.mod / go.sum
 ```
 
 ## 运行
 
-前置：PostgreSQL 已启动，且已执行
+前置：PostgreSQL 已启动，且已按顺序执行：
 
 ```
-00_reset → 01_schema → 02_partition → 03_index → 04_seed → 06_realtime → 07_views_triggers → 09_fix_segment_geo → 10_monitor
+00_reset → 01_schema → 02_partition → 03_index → 04_seed → 06_realtime → 07_views_triggers → 09_fix_segment_geo → 10_monitor → 11_security_hardening
 ```
 
-（`05_analysis.sql` 是分析查询演示，不参与建库流程。）
+（`05_analysis.sql` 是分析查询演示，不参与建库流程；旧库升级只需执行 `11_security_hardening.sql`。）
+
+运行单元测试（无需连接数据库）：
+
+```bat
+cd backend
+go test -v ./...
+```
 
 导入真实天气（可选，推荐）：
 
@@ -121,16 +134,18 @@ web/
 | POST | `/api/auth/logout` | 退出登录 |
 | GET | `/api/auth/me` | 当前登录用户 |
 
-演示账号（`04_seed.sql` 中 md5 存储，仅课设演示；生产应用 bcrypt）：
+演示账号（`04_seed.sql` 已切换为 bcrypt 哈希，旧库若仍为 MD5 会在首次登录时自动升级，或执行 `11_security_hardening.sql` 批量升级）：
 
 | 账号 | 密码 | 角色 | 权限 |
 |---|---|---|---|
-| admin | admin123 | admin | 全部功能（含写操作） |
-| analyst | analyst123 | analyst | 只读；仅可查看仪表盘，其他页面自动跳回首页 |
-| operator | operator123 | operator | 未分配特殊权限（同只读） |
+| admin | admin123 | admin | 全部功能（含管理、压测、车辆查询、CSV 导出与全部写操作） |
+| analyst | analyst123 | analyst | 实时监测、关注路段/告警、NL2SQL 智能查询，以及在 `/congestion` 上报并管理自己提交的事件 |
+| operator | operator123 | operator | 同普通用户权限 |
 
 - 除 `/api/auth/login`、`/api/ping` 外所有 `/api/*` 需要登录，未登录返回 401
-- 写接口（拥堵事件、路段、卡口的 POST/PUT/PATCH/DELETE）需要 admin 角色，否则 403
+- 管理类、压测类（`/api/benchmark/partition`、`/api/hourly-*` 等）、车辆查询（`/api/vehicles/:plate/passes`）、基础数据（`/api/regions`、`/api/segments`、`/api/checkpoints`）以及全部 CSV 导出接口均在后端强制 `requireAdmin`，普通用户调用返回 403
+- `/api/auth/login` 与 `/api/nl2sql` 均启用了基础限流（默认每分钟 10 次，超限返回 429）
+- 在 HTTPS 或 `COOKIE_SECURE=true` 下自动为会话 Cookie 开启 `Secure` 标志
 - 页面由前端 `auth.js` 调 `/api/auth/me` 决定跳转与导航显示
 - 启用应用登录后，Caddy 的 Basic Auth 可以去掉（避免双重登录）
 
@@ -140,13 +155,14 @@ web/
 |---|---|---|
 | POST | `/api/nl2sql` | body `{"question":"..."}`,返回 `sql` / `columns` / `rows` |
 
-流程:问题 + 表结构提示词发给大模型(OpenAI 兼容接口)→ 提取 SQL → 校验只允许单条 SELECT →
+流程:问题 + 表结构提示词（已移除 `sys_user`）发给大模型(OpenAI 兼容接口)→ 提取 SQL → 校验只允许单条 SELECT、禁止注释与 `sys_user`/`pg_catalog`/`pg_sleep` 等敏感对象 →
 在只读事务中执行(3 秒超时、最多 100 行,失败时把报错回传模型修正一次)。
 
 环境变量:
 
 | 变量 | 说明 |
 |---|---|
+| `NL2SQL_DATABASE_URL` | **强烈推荐**：独立只读账号（`traffic_nl2sql`，已 `REVOKE sys_user`）连接串；未配置时回退主池并打印启动告警 |
 | `LLM_API_KEY` | 大模型 Key(也兼容 `DEEPSEEK_API_KEY`) |
 | `LLM_BASE_URL` | 默认 `https://api.deepseek.com` |
 | `LLM_MODEL` | 默认 `deepseek-chat` |
@@ -190,11 +206,11 @@ web/
 | v_checkpoint_top | 卡口排行 |
 | v_realtime_latest / v_current_congestion | 每个路段最新路况 / 带拥堵程度排序权重 |
 
-**3 个触发器**实现 CHECK 做不到的跨表校验与业务规则：
+**2 个触发器 + 1 个部分唯一索引**实现 `CHECK` 做不到的跨表校验与并发安全规则：
 
 1. `trg_checkpoint_lane_limit`：卡口车道数不能超过所在路段车道数
-2. `trg_congestion_single_open`：同一路段同时只能有一个未结束的拥堵事件
-3. `trg_segment_lane_floor`：路段车道数不能改得比其卡口的最大车道数还小（与 1 互为正反）
+2. `trg_segment_lane_floor`：路段车道数不能改得比其卡口的最大车道数还小（与 1 互为正反）
+3. `uq_congestion_single_open`（部分唯一索引 `WHERE end_time IS NULL`）：同一路段同时只能有一个未结束的拥堵事件（替代旧触发器，并发安全，冲突返回 HTTP 409）
 
 ## 实时路况（高德路径规划反推）
 

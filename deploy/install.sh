@@ -39,21 +39,32 @@ cp "$SRC_DIR"/sql/*.sql "$APP_DIR/sql/"
 
 echo "[4/8] 初始化数据库"
 DB_PASS=""
+NL2SQL_PASS=""
 if [[ -f "$ENV_FILE" ]]; then
   DB_PASS=$(sed -n 's#.*traffic_app:\([^@]*\)@.*#\1#p' "$ENV_FILE" | head -n1 || true)
+  NL2SQL_PASS=$(sed -n 's#.*traffic_nl2sql:\([^@]*\)@.*#\1#p' "$ENV_FILE" | head -n1 || true)
 fi
 if [[ -z "$DB_PASS" ]]; then
   DB_PASS=$(openssl rand -hex 16)
+fi
+if [[ -z "$NL2SQL_PASS" ]]; then
+  NL2SQL_PASS=$(openssl rand -hex 16)
 fi
 
 sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='traffic_app'" | grep -q 1 \
   || sudo -u postgres psql -q -c "CREATE ROLE traffic_app LOGIN PASSWORD '$DB_PASS'"
 sudo -u postgres psql -q -c "ALTER ROLE traffic_app PASSWORD '$DB_PASS'"
 
+sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='traffic_nl2sql'" | grep -q 1 \
+  || sudo -u postgres psql -q -c "CREATE ROLE traffic_nl2sql LOGIN PASSWORD '$NL2SQL_PASS'"
+sudo -u postgres psql -q -c "ALTER ROLE traffic_nl2sql PASSWORD '$NL2SQL_PASS'"
+sudo -u postgres psql -q -c "ALTER ROLE traffic_nl2sql SET default_transaction_read_only = on"
+sudo -u postgres psql -q -c "ALTER ROLE traffic_nl2sql SET statement_timeout = '3000'"
+
 sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='traffic'" | grep -q 1 \
   || sudo -u postgres createdb traffic
 
-for f in "$APP_DIR"/sql/01_*.sql "$APP_DIR"/sql/02_*.sql "$APP_DIR"/sql/03_*.sql "$APP_DIR"/sql/04_*.sql "$APP_DIR"/sql/06_*.sql "$APP_DIR"/sql/07_*.sql "$APP_DIR"/sql/09_*.sql "$APP_DIR"/sql/10_*.sql; do
+for f in "$APP_DIR"/sql/01_*.sql "$APP_DIR"/sql/02_*.sql "$APP_DIR"/sql/03_*.sql "$APP_DIR"/sql/04_*.sql "$APP_DIR"/sql/06_*.sql "$APP_DIR"/sql/07_*.sql "$APP_DIR"/sql/09_*.sql "$APP_DIR"/sql/10_*.sql "$APP_DIR"/sql/11_*.sql; do
   echo "  执行 $(basename "$f")"
   sudo -u postgres psql -d traffic -v ON_ERROR_STOP=1 -q -f "$f"
 done
@@ -65,12 +76,15 @@ GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public TO
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO traffic_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON TABLES TO traffic_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO traffic_app;
+
+GRANT CONNECT ON DATABASE traffic TO traffic_nl2sql;
 SQL
 
 echo "[5/8] 写入环境变量"
 if [[ ! -f "$ENV_FILE" ]]; then
   cat > "$ENV_FILE" <<EOF
 DATABASE_URL=postgres://traffic_app:${DB_PASS}@127.0.0.1:5432/traffic?sslmode=disable
+NL2SQL_DATABASE_URL=postgres://traffic_nl2sql:${NL2SQL_PASS}@127.0.0.1:5432/traffic?sslmode=disable
 LISTEN_ADDR=127.0.0.1:8081
 AMAP_KEY=
 COLLECT_INTERVAL_MINUTES=10
@@ -79,6 +93,11 @@ EOF
 else
   echo "  $ENV_FILE 已存在,保留原配置(同步数据库密码)"
   sed -i "s#traffic_app:[^@]*@#traffic_app:${DB_PASS}@#" "$ENV_FILE"
+  if grep -q '^NL2SQL_DATABASE_URL=' "$ENV_FILE"; then
+    sed -i "s#traffic_nl2sql:[^@]*@#traffic_nl2sql:${NL2SQL_PASS}@#" "$ENV_FILE"
+  else
+    echo "NL2SQL_DATABASE_URL=postgres://traffic_nl2sql:${NL2SQL_PASS}@127.0.0.1:5432/traffic?sslmode=disable" >> "$ENV_FILE"
+  fi
 fi
 
 echo "[6/8] 安装 systemd 服务"
