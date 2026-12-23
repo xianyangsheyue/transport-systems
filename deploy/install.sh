@@ -103,6 +103,7 @@ fi
 echo "[6/8] 安装 systemd 服务"
 chown -R traffic:traffic "$APP_DIR"
 chmod 755 "$APP_DIR"
+install -d -m 0700 -o postgres -g postgres /var/backups/transport-api
 install -m 0644 "$SRC_DIR/transport-api.service" /etc/systemd/system/
 install -m 0644 "$SRC_DIR/weather.service" "$SRC_DIR/weather.timer" \
                    "$SRC_DIR/backup.service" "$SRC_DIR/backup.timer" /etc/systemd/system/
