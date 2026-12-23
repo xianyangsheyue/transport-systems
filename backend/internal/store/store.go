@@ -9,11 +9,24 @@ import (
 
 // Store 封装所有分析查询,只负责 SQL 和结果映射,不关心 HTTP。
 type Store struct {
-	pool *pgxpool.Pool
+	pool       *pgxpool.Pool
+	nl2sqlPool *pgxpool.Pool
 }
 
 func New(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
+}
+
+// SetNL2SQLPool 为 NL2SQL 绑定独立的只读最小权限连接池（未设置时回退主连接池）。
+func (s *Store) SetNL2SQLPool(pool *pgxpool.Pool) {
+	s.nl2sqlPool = pool
+}
+
+func (s *Store) nl2sqlDB() *pgxpool.Pool {
+	if s.nl2sqlPool != nil {
+		return s.nl2sqlPool
+	}
+	return s.pool
 }
 
 // Ping 返回数据库当前时间,用于连通性检查。

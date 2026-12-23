@@ -13,14 +13,14 @@ import (
 )
 
 func registerManageRoutes(r *gin.Engine, s *store.Store) {
-	r.GET("/api/regions", func(c *gin.Context) {
+	r.GET("/api/regions", requireAdmin, func(c *gin.Context) {
 		items, err := s.Regions(c)
 		respond(c, items, err)
 	})
 
 	// ---------------- 路段 ----------------
 
-	r.GET("/api/segments", func(c *gin.Context) {
+	r.GET("/api/segments", requireAdmin, func(c *gin.Context) {
 		items, err := s.ListSegmentsAdmin(c)
 		respond(c, items, err)
 	})
@@ -79,7 +79,7 @@ func registerManageRoutes(r *gin.Engine, s *store.Store) {
 
 	// ---------------- 卡口 ----------------
 
-	r.GET("/api/checkpoints", func(c *gin.Context) {
+	r.GET("/api/checkpoints", requireAdmin, func(c *gin.Context) {
 		items, err := s.ListCheckpointsAdmin(c)
 		respond(c, items, err)
 	})
@@ -206,6 +206,13 @@ func handleWriteError(c *gin.Context, err error, onDelete bool) {
 				c.JSON(http.StatusConflict, gin.H{"error": "该记录被其他数据引用(如卡口、过车记录),无法删除"})
 			} else {
 				c.JSON(http.StatusBadRequest, gin.H{"error": "关联的区域或路段不存在"})
+			}
+			return
+		case "23505": // 唯一约束 / 部分唯一索引
+			if e.ConstraintName == "uq_congestion_single_open" {
+				c.JSON(http.StatusConflict, gin.H{"error": "该路段已有未结束的拥堵事件"})
+			} else {
+				c.JSON(http.StatusConflict, gin.H{"error": "记录已存在，存在唯一性冲突"})
 			}
 			return
 		case "23514": // CHECK / 触发器

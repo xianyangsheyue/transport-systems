@@ -12,9 +12,9 @@ import (
 const maxNL2SQLRows = 100
 
 // RunReadOnlyQuery 在只读事务中执行一条查询,限制 3 秒超时、最多返回 100 行。
-// 即使 SQL 校验被绕过,只读事务也保证无法写库。
+// 生产环境配合独立只读账号（NL2SQL_DATABASE_URL），从数据库权限层隔离 sys_user 等敏感表。
 func (s *Store) RunReadOnlyQuery(ctx context.Context, query string) ([]string, [][]any, error) {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	tx, err := s.nl2sqlDB().BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return nil, nil, err
 	}

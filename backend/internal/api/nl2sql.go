@@ -19,8 +19,11 @@ type nl2sqlRequest struct {
 
 func registerNl2SQLRoutes(r *gin.Engine, s *store.Store) {
 	cfg := nl2sql.ConfigFromEnv()
+	nl2sqlLimiter := newRateLimiter(10, time.Minute)
 
-	r.POST("/api/nl2sql", func(c *gin.Context) {
+	r.POST("/api/nl2sql",
+		rateLimitMiddleware(nl2sqlLimiter, keyByUserOrIP, "智能查询过于频繁，请稍后再试"),
+		func(c *gin.Context) {
 		if cfg.APIKey == "" {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "服务端未配置大模型 Key(LLM_API_KEY)"})
 			return

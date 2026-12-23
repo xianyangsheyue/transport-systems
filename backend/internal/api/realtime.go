@@ -16,8 +16,8 @@ func registerRealtimeRoutes(r *gin.Engine, s *store.Store) {
 		respond(c, items, err)
 	})
 
-	// 近 N 天按小时聚合的采集速度
-	r.GET("/api/realtime-hourly", func(c *gin.Context) {
+	// 近 N 天按小时聚合的采集速度（供压测页使用，仅管理员）
+	r.GET("/api/realtime-hourly", requireAdmin, func(c *gin.Context) {
 		days, _ := strconv.Atoi(c.DefaultQuery("days", "7"))
 		if days < 1 {
 			days = 7

@@ -12,8 +12,8 @@ import (
 )
 
 func registerExportRoutes(r *gin.Engine, s *store.Store) {
-	// 月度流量
-	r.GET("/api/export/monthly-trend.csv", func(c *gin.Context) {
+	// 月度流量（仅管理员）
+	r.GET("/api/export/monthly-trend.csv", requireAdmin, func(c *gin.Context) {
 		items, err := s.MonthlyTrend(c)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -26,8 +26,8 @@ func registerExportRoutes(r *gin.Engine, s *store.Store) {
 		writeCSV(c, "monthly-trend.csv", []string{"月份", "过车量"}, rows)
 	})
 
-	// 拥堵事件
-	r.GET("/api/export/congestion-events.csv", func(c *gin.Context) {
+	// 拥堵事件（仅管理员）
+	r.GET("/api/export/congestion-events.csv", requireAdmin, func(c *gin.Context) {
 		items, _, err := s.ListCongestion(c, "", 0, 1, 100000)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -56,8 +56,8 @@ func registerExportRoutes(r *gin.Engine, s *store.Store) {
 			[]string{"路段", "开始时间", "结束时间", "等级", "原因", "状态"}, rows)
 	})
 
-	// 某辆车的过车记录
-	r.GET("/api/export/pass-records.csv", func(c *gin.Context) {
+	// 某辆车的过车记录（仅管理员）
+	r.GET("/api/export/pass-records.csv", requireAdmin, func(c *gin.Context) {
 		plate := strings.TrimSpace(c.Query("plate"))
 		if plate == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "请提供 plate 参数"})
@@ -98,6 +98,22 @@ func registerExportRoutes(r *gin.Engine, s *store.Store) {
 	})
 }
 
+// sanitizeCSVCell 防止表格软件把用户输入的公式字符当作公式执行。
+func sanitizeCSVCell(cell string) string {
+	if cell == "" {
+		return cell
+	}
+	switch cell[0] {
+	case '=', '+', '@', '\t', '\r':
+		return "'" + cell
+	case '-':
+		if _, err := strconv.ParseFloat(cell, 64); err != nil {
+			return "'" + cell
+		}
+	}
+	return cell
+}
+
 // writeCSV 输出带 UTF-8 BOM 的 CSV,保证 Excel 打开中文不乱码。
 func writeCSV(c *gin.Context, filename string, header []string, rows [][]string) {
 	c.Header("Content-Type", "text/csv; charset=utf-8")
@@ -107,6 +123,12 @@ func writeCSV(c *gin.Context, filename string, header []string, rows [][]string)
 	}
 	w := csv.NewWriter(c.Writer)
 	_ = w.Write(header)
-	_ = w.WriteAll(rows)
+	for _, row := range rows {
+		safe := make([]string, len(row))
+		for i, cell := range row {
+			safe[i] = sanitizeCSVCell(cell)
+		}
+		_ = w.Write(safe)
+	}
 	w.Flush()
 }

@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -20,7 +21,10 @@ type loginRequest struct {
 
 // registerAuthRoutes 注册登录/登出/当前用户接口。
 func registerAuthRoutes(r *gin.Engine, s *store.Store, mgr *auth.Manager) {
-	r.POST("/api/auth/login", func(c *gin.Context) {
+	loginLimiter := newRateLimiter(10, time.Minute)
+	r.POST("/api/auth/login",
+		rateLimitMiddleware(loginLimiter, keyByClientIP, "登录尝试过于频繁，请稍后再试"),
+		func(c *gin.Context) {
 		var req loginRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "请求体格式错误"})
@@ -48,12 +52,14 @@ func registerAuthRoutes(r *gin.Engine, s *store.Store, mgr *auth.Manager) {
 			return
 		}
 		maxAge := int(time.Until(expires).Seconds())
+		secure := isSecureRequest(c)
 		http.SetCookie(c.Writer, &http.Cookie{
 			Name:     sessionCookie,
 			Value:    token,
 			Path:     "/",
 			MaxAge:   maxAge,
 			HttpOnly: true,
+			Secure:   secure,
 			SameSite: http.SameSiteLaxMode,
 		})
 		c.JSON(http.StatusOK, user)
@@ -69,6 +75,7 @@ func registerAuthRoutes(r *gin.Engine, s *store.Store, mgr *auth.Manager) {
 			Path:     "/",
 			MaxAge:   -1,
 			HttpOnly: true,
+			Secure:   isSecureRequest(c),
 			SameSite: http.SameSiteLaxMode,
 		})
 		c.Status(http.StatusNoContent)
@@ -112,11 +119,22 @@ func authMiddleware(mgr *auth.Manager) gin.HandlerFunc {
 	}
 }
 
-// requireAdmin 写操作仅管理员可用。
+// requireAdmin 写操作与管理类接口仅管理员可用。
 func requireAdmin(c *gin.Context) {
 	if c.GetString("role") != "admin" {
 		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "需要管理员权限"})
 		return
 	}
 	c.Next()
+}
+
+// isSecureRequest 在显式配置 COOKIE_SECURE=true 或 HTTPS（含 Caddy 反代）时启用 Secure Cookie。
+func isSecureRequest(c *gin.Context) bool {
+	if strings.EqualFold(os.Getenv("COOKIE_SECURE"), "true") {
+		return true
+	}
+	if c.Request != nil && c.Request.TLS != nil {
+		return true
+	}
+	return strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https")
 }

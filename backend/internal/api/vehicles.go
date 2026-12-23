@@ -16,8 +16,8 @@ func registerVehicleRoutes(r *gin.Engine, s *store.Store) {
 		respond(c, items, err)
 	})
 
-	// 车辆过车记录(分页 + 可选时间范围)
-	r.GET("/api/vehicles/:plate/passes", func(c *gin.Context) {
+	// 车辆过车记录(分页 + 可选时间范围，仅管理员)
+	r.GET("/api/vehicles/:plate/passes", requireAdmin, func(c *gin.Context) {
 		plate := strings.TrimSpace(c.Param("plate"))
 		if plate == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "请输入车牌号"})

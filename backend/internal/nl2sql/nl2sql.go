@@ -64,19 +64,18 @@ const schemaDoc = `你是 PostgreSQL 查询助手。数据库库名 traffic,所�
 5. weather(weather_date, condition, temperature, rainfall, source)
    condition 取值: 晴 / 阴 / 雨 / 雪 / 雾
 6. time_dim(full_date, hour, weekday, is_peak)
-7. sys_user(user_id, username, password_hash, role, status, created_at)
-8. pass_record(record_id, checkpoint_id -> checkpoint, vehicle_id -> vehicle, pass_time timestamptz, speed, lane_no)
+7. pass_record(record_id, checkpoint_id -> checkpoint, vehicle_id -> vehicle, pass_time timestamptz, speed, lane_no)
    过车记录,按 pass_time 月分区
-9. congestion_event(event_id, road_segment_id -> road_segment, vehicle_id -> vehicle, reporter_id -> sys_user, start_time timestamptz, end_time timestamptz, level, cause, description)
+8. congestion_event(event_id, road_segment_id -> road_segment, vehicle_id -> vehicle, reporter_id, start_time timestamptz, end_time timestamptz, level, cause, description)
    level 1~5;end_time 为 NULL 表示事件尚未结束
    cause 取值: 交通事故 / 车流过大 / 道路施工 / 恶劣天气 / 交通管制 / 实时路况自动生成
    只有 cause='交通事故' 的事件才有 vehicle_id(涉事车辆)
    reporter_id 非空 = 用户上报的真实事件;为空的是 seed 模拟历史或自动生成事件(可看 cause 区分)
-10. segment_status(segment_id -> road_segment, ts timestamptz, status, speed, ratio, source)
-    status 取值: 畅通 / 缓行 / 拥堵 / 严重拥堵;source: amap_driving(真实) / mock(模拟)
-11. segment_geo(segment_id, start_lng, start_lat, end_lng, end_lat)
-12. segment_watch(user_id, segment_id, created_at) 用户关注的路段
-13. alert(alert_id, user_id, segment_id, alert_type, level, message, related_event_id, is_read, created_at) 告警通知
+9. segment_status(segment_id -> road_segment, ts timestamptz, status, speed, ratio, source)
+   status 取值: 畅通 / 缓行 / 拥堵 / 严重拥堵;source: amap_driving(真实) / mock(模拟)
+10. segment_geo(segment_id, start_lng, start_lat, end_lng, end_lat)
+11. segment_watch(user_id, segment_id, created_at) 用户关注的路段
+12. alert(alert_id, user_id, segment_id, alert_type, level, message, related_event_id, is_read, created_at) 告警通知
 
 可直接查询的视图:
 v_hourly_flow, v_hourly_speed, v_day_type_comparison, v_monthly_trend,
@@ -85,7 +84,7 @@ v_vehicle_type_share, v_checkpoint_top, v_realtime_latest, v_current_congestion
 
 生成规则:
 - 只输出一条 PostgreSQL SELECT 语句,不要任何解释、不要 markdown 代码块、不要分号结尾。
-- 禁止任何写操作(INSERT/UPDATE/DELETE/DDL 等)。
+- 禁止任何写操作(INSERT/UPDATE/DELETE/DDL 等),禁止查询系统目录表或用户账户表。
 - 从 timestamptz 提取日期/小时必须用 (时间列 AT TIME ZONE 'Asia/Shanghai')。
 - 求平均或比例时把 numeric 转成 float8,例如 ROUND(AVG(speed), 1)::float8。
 - 结果最多 100 行,需要时加 LIMIT。
@@ -197,12 +196,17 @@ func ExtractSQL(content string) string {
 	return s
 }
 
-var forbiddenWords = regexp.MustCompile(`(?i)\b(insert|update|delete|drop|alter|truncate|create|grant|revoke|copy|call|do|vacuum|analyze|set|reset|comment|merge|lock|execute)\b`)
+var forbiddenWords = regexp.MustCompile(`(?i)\b(insert|update|delete|drop|alter|truncate|create|grant|revoke|copy|call|do|vacuum|analyze|set|reset|comment|merge|lock|execute|prepare|deallocate|explain)\b`)
 
-// ValidateSQL 只放行单条 SELECT/WITH 查询。
+var forbiddenIdentifiers = regexp.MustCompile(`(?i)\b(sys_user|pg_catalog|information_schema|pg_authid|pg_shadow|pg_roles|pg_user|pg_stat_[a-z0-9_]*|pg_sleep|pg_read_file|pg_read_binary_file|pg_ls_dir|lo_import|lo_export|dblink|current_setting|set_config)\b`)
+
+// ValidateSQL 只放行单条 SELECT/WITH 只读业务查询,禁止写操作、注释与敏感系统对象。
 func ValidateSQL(sql string) error {
 	if sql == "" {
 		return errors.New("模型未返回 SQL")
+	}
+	if strings.Contains(sql, "--") || strings.Contains(sql, "/*") || strings.Contains(sql, "*/") {
+		return errors.New("不允许包含 SQL 注释")
 	}
 	upper := strings.ToUpper(strings.TrimSpace(sql))
 	if !strings.HasPrefix(upper, "SELECT") && !strings.HasPrefix(upper, "WITH") {
@@ -213,6 +217,9 @@ func ValidateSQL(sql string) error {
 	}
 	if m := forbiddenWords.FindString(sql); m != "" {
 		return fmt.Errorf("包含禁止的关键字 %s", m)
+	}
+	if m := forbiddenIdentifiers.FindString(sql); m != "" {
+		return fmt.Errorf("禁止访问受限对象或函数 %s", m)
 	}
 	return nil
 }

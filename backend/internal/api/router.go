@@ -11,10 +11,14 @@ import (
 
 // NewRouter 注册所有 HTTP 路由。
 func NewRouter(s *store.Store) *gin.Engine {
-	r := gin.Default()
-
 	// 会话管理:登录后 12 小时有效,保存在内存中(重启后需重新登录)
-	mgr := auth.NewManager(12 * time.Hour)
+	return newRouterWithManager(s, auth.NewManager(12*time.Hour))
+}
+
+func newRouterWithManager(s *store.Store, mgr *auth.Manager) *gin.Engine {
+	r := gin.Default()
+	_ = r.SetTrustedProxies([]string{"127.0.0.1", "::1"})
+
 	r.Use(authMiddleware(mgr))
 
 	registerAuthRoutes(r, s, mgr)

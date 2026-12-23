@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -108,7 +109,7 @@ func registerMonitorRoutes(r *gin.Engine, s *store.Store) {
 			return
 		}
 		if err := s.RemoveWatch(c, c.GetInt("user_id"), segID); err != nil {
-			if err == store.ErrNotFound {
+			if errors.Is(err, store.ErrNotFound) {
 				c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 				return
 			}
@@ -150,7 +151,7 @@ func registerMonitorRoutes(r *gin.Engine, s *store.Store) {
 			return
 		}
 		if err := s.MarkAlertRead(c, c.GetInt("user_id"), id); err != nil {
-			if err == store.ErrNotFound {
+			if errors.Is(err, store.ErrNotFound) {
 				c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 				return
 			}
@@ -208,9 +209,9 @@ func registerMonitorRoutes(r *gin.Engine, s *store.Store) {
 		respond(c, items, err)
 	})
 
-	// ---------------- 性能压测:分区裁剪 ----------------
+	// ---------------- 性能压测:分区裁剪（仅管理员） ----------------
 
-	r.GET("/api/benchmark/partition", func(c *gin.Context) {
+	r.GET("/api/benchmark/partition", requireAdmin, func(c *gin.Context) {
 		month := strings.TrimSpace(c.DefaultQuery("month", "2026-03"))
 		plan, err := s.BenchmarkPartition(c, month)
 		if err != nil {
