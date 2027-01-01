@@ -1,5 +1,10 @@
 # 城市交通流量分析与实时拥堵监测系统 (`transport-systems`)
 
+[![Go CI](https://github.com/xianyangsheyue/transport-systems/actions/workflows/ci.yml/badge.svg)](https://github.com/xianyangsheyue/transport-systems/actions/workflows/ci.yml)
+![Go 1.25](https://img.shields.io/badge/Go-1.25-00ADD8?style=flat&logo=go&logoColor=white)
+![PostgreSQL 19](https://img.shields.io/badge/PostgreSQL-19-4169E1?style=flat&logo=postgresql&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 > 基于 **Go 1.25 (Gin + pgx/v5) + PostgreSQL 19 + 原生前端 / ECharts 5.5 + DeepSeek NL2SQL** 构建的全栈交通监测与分析系统，涵盖高德实时路况采集、通勤路段告警与事故上报、10 万级分区表性能基准、纵深防御 NL2SQL 智能问数以及 Linux 生产级自动化运维。
 
 ---
@@ -144,3 +149,4 @@ go run ./cmd/server
 
 - 后端接口、数据来源、视图/触发器与环境变量说明：[backend/README.md](backend/README.md)
 - Ubuntu 服务器一键部署、Caddy 配置与备份恢复手册：[deploy/README.md](deploy/README.md)
+- 开源协议：[MIT License](LICENSE)
